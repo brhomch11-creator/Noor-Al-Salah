@@ -79,9 +79,13 @@ button{
 }
 .status{
  color:#f5df9b;font-size:14px;margin-top:15px;
- line-height:1.8;max-width:330px;min-height:48px
+ line-height:1.8;max-width:330px;min-height:55px
 }
 .next-prayer{margin-top:15px;color:#f8e6b7;font-size:16px}
+.location-info{
+ font-size:12px;color:#c5d9c9;margin-top:8px;
+ direction:ltr;line-height:1.8
+}
 </style>
 </head>
 
@@ -95,13 +99,11 @@ button{
 
 <div class="compass-wrap">
  <div class="circle">
-
   <div class="prayer fajr" id="fajr">الفجر<span>05:00</span></div>
   <div class="prayer dhuhr" id="dhuhr">الظهر<span>12:00</span></div>
   <div class="prayer asr" id="asr">العصر<span>15:30</span></div>
   <div class="prayer maghrib" id="maghrib">المغرب<span>18:00</span></div>
   <div class="prayer isha" id="isha">العشاء<span>19:30</span></div>
-
   <div class="center-text">الصلاة نور</div>
  </div>
 
@@ -113,7 +115,12 @@ button{
 <div class="next-prayer" id="nextPrayer"></div>
 
 <button onclick="startCompass()">تفعيل بوصلة القبلة</button>
-<div class="status" id="status">اضغط لتحديد موقعك واتجاه القبلة</div>
+
+<div class="status" id="status">
+ اضغط لتحديد موقعك واتجاه القبلة
+</div>
+
+<div class="location-info" id="locationInfo"></div>
 
 <script>
 const prayers=[
@@ -126,12 +133,15 @@ const prayers=[
 
 function updateClock(){
  const now=new Date();
+
  document.getElementById("clock").textContent=
  now.toLocaleTimeString("ar-EG",{hour12:false});
+
  document.getElementById("date").textContent=
  now.toLocaleDateString("ar-EG",{
- weekday:"long",year:"numeric",month:"long",day:"numeric"
+  weekday:"long",year:"numeric",month:"long",day:"numeric"
  });
+
  updateNextPrayer(now);
 }
 
@@ -142,12 +152,16 @@ function updateNextPrayer(now){
  prayers.forEach(p=>{
   const parts=p.time.split(":");
   const minutes=Number(parts[0])*60+Number(parts[1]);
+
   document.getElementById(p.id).classList.remove("active");
+
   if(minutes>current && next===null) next=p;
  });
 
  if(next===null) next=prayers[0];
+
  document.getElementById(next.id).classList.add("active");
+
  document.getElementById("nextPrayer").textContent=
  "الصلاة القادمة: "+next.name+" — "+next.time;
 }
@@ -155,12 +169,18 @@ function updateNextPrayer(now){
 setInterval(updateClock,1000);
 updateClock();
 
+
+// حساب اتجاه القبلة
+
 let qiblaBearing=null;
+let watchId=null;
 let compassStarted=false;
+let lastPositionTime=null;
 
 function calculateQibla(lat,lon){
  const kaabaLat=21.4225;
  const kaabaLon=39.8262;
+
  const rad=v=>v*Math.PI/180;
  const deg=v=>v*180/Math.PI;
 
@@ -169,11 +189,15 @@ function calculateQibla(lat,lon){
  const deltaLon=rad(kaabaLon-lon);
 
  const y=Math.sin(deltaLon)*Math.cos(phi2);
+
  const x=Math.cos(phi1)*Math.sin(phi2)-
  Math.sin(phi1)*Math.cos(phi2)*Math.cos(deltaLon);
 
  return (deg(Math.atan2(y,x))+360)%360;
 }
+
+
+// قراءة بوصلة الهاتف
 
 function handleOrientation(event){
  let heading=null;
@@ -192,45 +216,13 @@ function handleOrientation(event){
  .style.setProperty("--qibla-angle",angle+"deg");
 
  document.getElementById("qiblaPointer").style.display="block";
+
  document.getElementById("status").textContent=
- "تم تشغيل البوصلة. حرّك الهاتف لتحديد اتجاه القبلة.";
+ "الموقع محدث. اتجاه القبلة محسوب حسب موقعك الحالي.";
 }
 
-function getLocation(){
- const status=document.getElementById("status");
 
- status.textContent="جارٍ تحديد موقعك... قد يستغرق ذلك بعض الوقت.";
-
- navigator.geolocation.getCurrentPosition(
-  function(position){
-   const lat=position.coords.latitude;
-   const lon=position.coords.longitude;
-
-   qiblaBearing=calculateQibla(lat,lon);
-
-   status.textContent=
-   "تم تحديد الموقع بنجاح. اتجاه القبلة من الشمال: "+
-   qiblaBearing.toFixed(1)+" درجة. جارٍ تشغيل البوصلة.";
-
-   startOrientation();
-  },
-  function(error){
-   let message="تعذر تحديد الموقع.";
-
-   if(error.code===1) message="لم تسمح للمتصفح بالوصول إلى موقعك.";
-   if(error.code===2) message="الموقع غير متاح. تحقق من GPS والإنترنت.";
-   if(error.code===3) message="انتهت مهلة تحديد الموقع. حاول مرة أخرى.";
-
-   status.textContent=message;
-   compassStarted=false;
-  },
-  {
-   enableHighAccuracy:false,
-   timeout:60000,
-   maximumAge:300000
-  }
- );
-}
+// تشغيل مستشعر الاتجاه
 
 async function startOrientation(){
  if(compassStarted) return;
@@ -238,45 +230,123 @@ async function startOrientation(){
  try{
   if(typeof DeviceOrientationEvent!=="undefined" &&
   typeof DeviceOrientationEvent.requestPermission==="function"){
-   const permission=await DeviceOrientationEvent.requestPermission();
+
+   const permission=
+   await DeviceOrientationEvent.requestPermission();
 
    if(permission!=="granted"){
     document.getElementById("status").textContent=
-    "لم يتم السماح باستخدام مستشعر البوصلة.";
+    "لم يتم السماح باستخدام البوصلة.";
     return;
    }
   }
 
-  window.addEventListener("deviceorientationabsolute",handleOrientation,true);
-  window.addEventListener("deviceorientation",handleOrientation,true);
+  window.addEventListener(
+   "deviceorientationabsolute",handleOrientation,true
+  );
+
+  window.addEventListener(
+   "deviceorientation",handleOrientation,true
+  );
 
   compassStarted=true;
 
-  document.getElementById("status").textContent=
-  "تم تحديد الموقع. انتظر قراءة البوصلة.";
-
  }catch(error){
   document.getElementById("status").textContent=
-  "تعذر تشغيل مستشعر البوصلة على هذا المتصفح.";
+  "تعذر تشغيل مستشعر البوصلة.";
  }
 }
 
-function startCompass(){
+
+// عند وصول موقع جديد
+
+function onPosition(position){
+ const lat=position.coords.latitude;
+ const lon=position.coords.longitude;
+ const accuracy=position.coords.accuracy;
+
+ qiblaBearing=calculateQibla(lat,lon);
+ lastPositionTime=position.timestamp;
+
+ document.getElementById("locationInfo").textContent=
+ "Latitude: "+lat.toFixed(5)+
+ " | Longitude: "+lon.toFixed(5)+
+ " | Accuracy: "+Math.round(accuracy)+" m";
+
+ document.getElementById("status").textContent=
+ "تم استقبال موقعك بنجاح. اتجاه القبلة: "+
+ qiblaBearing.toFixed(1)+" درجة من الشمال.";
+
+}
+
+
+// أخطاء GPS
+
+function onLocationError(error){
+ let message="";
+
+ if(error.code===1){
+  message="إذن الموقع مرفوض. راجع أذونات Chrome.";
+ }else if(error.code===2){
+  message="إشارة الموقع غير متاحة حالياً. نحتفظ بآخر موقع صالح.";
+ }else if(error.code===3){
+  message="تأخر GPS في إرسال الموقع. ما زلنا ننتظر تحديثاً.";
+ }
+
+ document.getElementById("status").textContent=message;
+}
+
+
+// بدء مراقبة الموقع باستمرار
+
+function startGPS(){
+ const status=document.getElementById("status");
+
  if(!navigator.geolocation){
-  document.getElementById("status").textContent=
-  "متصفحك لا يدعم تحديد الموقع.";
+  status.textContent="هذا المتصفح لا يدعم تحديد الموقع.";
   return;
  }
+
+ status.textContent=
+ "جارٍ البحث عن موقعك. انتظر حتى يستقبل الهاتف إشارة GPS...";
+
+ if(watchId!==null){
+  navigator.geolocation.clearWatch(watchId);
+ }
+
+ watchId=navigator.geolocation.watchPosition(
+  onPosition,
+  onLocationError,
+  {
+   enableHighAccuracy:true,
+   timeout:120000,
+   maximumAge:30000
+  }
+ );
+
+}
+
+
+// زر التفعيل
+
+async function startCompass(){
+ const status=document.getElementById("status");
 
  if(!window.isSecureContext){
-  document.getElementById("status").textContent=
-  "يجب فتح التطبيق من رابط HTTPS.";
+  status.textContent="يجب فتح التطبيق من رابط HTTPS.";
   return;
  }
 
- getLocation();
-}
-</script>
+ if(!navigator.geolocation){
+  status.textContent="المتصفح لا يدعم GPS.";
+  return;
+ }
 
+ await startOrientation();
+
+ startGPS();
+}
+
+</script>
 </body>
 </html>
