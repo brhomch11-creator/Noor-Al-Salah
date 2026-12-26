@@ -113,18 +113,22 @@ button{
 </div>
 
 <div class="next-prayer" id="nextPrayer">
-بانتظار تحديد موقع السفينة
+بانتظار تحديد موقعك
 </div>
 
 <button onclick="startCompass()">تفعيل الموقع والقبلة</button>
 
 <div class="status" id="status">
-اضغط لتحديد موقع السفينة وحساب المواقيت
+اضغط لتحديد موقعك وحساب المواقيت
 </div>
 
 <div class="location-info" id="locationInfo"></div>
 
+<!-- مكتبة حساب الصلاة الإصدار 3 -->
 <script src="https://praytimes.org/code/praytime/src/praytime.js"></script>
+
+<!-- مكتبة تحديد المنطقة الزمنية من GPS -->
+<script src="https://cdn.jsdelivr.net/npm/tz-lookup@6.1.25/tz.js"></script>
 
 <script>
 const prayers=[
@@ -139,11 +143,10 @@ let prayerTimes=null;
 let qiblaBearing=null;
 let watchId=null;
 let orientationStarted=false;
-let calculationLocation=null;
-let shipUtcOffset=null;
-let lastShipDateKey="";
-let lastLatitude=null;
-let lastLongitude=null;
+let timezoneName=null;
+let lastDateKey="";
+let lastLat=null;
+let lastLon=null;
 
 
 // تحويل الوقت إلى 12 ساعة
@@ -155,78 +158,87 @@ function format12Hour(time){
  let hour=Number(parts[0]);
  const minute=parts[1];
 
- if(!Number.isFinite(hour) || !minute) return "--:--";
+ if(!Number.isFinite(hour)||!minute) return "--:--";
 
  const period=hour>=12?"م":"ص";
  hour=hour%12;
- if(hour===0) hour=12;
+ if(hour===0)hour=12;
 
  return String(hour).padStart(2,"0")+":"+minute+" "+period;
 }
 
 
-// وقت السفينة من خط الطول
+// استخراج التاريخ والوقت المحلي للمنطقة
 
-function getShipOffset(lon){
- return Math.max(-12,Math.min(14,Math.round(lon/15)));
-}
-
-
-// إنشاء تاريخ ووقت السفينة
-
-function getShipDate(){
- const offset=shipUtcOffset===null
-  ? -new Date().getTimezoneOffset()/60
-  : shipUtcOffset;
-
- return new Date(Date.now()+offset*3600000);
-}
-
-
-// مفتاح تاريخ السفينة
-
-function getShipDateKey(date){
- return date.getUTCFullYear()+"-"+
-  (date.getUTCMonth()+1)+"-"+
-  date.getUTCDate();
-}
-
-
-// الساعة والتاريخ
-
-function updateClock(){
- const now=getShipDate();
-
- document.getElementById("clock").textContent=
- now.toLocaleTimeString("ar-EG",{
-  timeZone:"UTC",
-  hour:"numeric",
+function getLocalParts(date){
+ const parts=new Intl.DateTimeFormat("en-GB",{
+  timeZone:timezoneName,
+  year:"numeric",
+  month:"2-digit",
+  day:"2-digit",
+  hour:"2-digit",
   minute:"2-digit",
   second:"2-digit",
-  hour12:true
+  hourCycle:"h23"
+ }).formatToParts(date);
+
+ const result={};
+ parts.forEach(p=>{
+  if(p.type!=="literal")result[p.type]=Number(p.value);
  });
 
- document.getElementById("date").textContent=
- now.toLocaleDateString("ar-EG",{
-  timeZone:"UTC",
-  weekday:"long",
-  year:"numeric",
-  month:"long",
-  day:"numeric"
- });
+ return result;
+}
 
- const dateKey=getShipDateKey(now);
 
- if(lastShipDateKey && dateKey!==lastShipDateKey &&
- lastLatitude!==null){
-  calculatePrayerTimes(lastLatitude,lastLongitude);
+// تحويل التاريخ المحلي إلى مفتاح
+
+function getDateKey(p){
+ return p.year+"-"+p.month+"-"+p.day;
+}
+
+
+// حساب الساعة والتاريخ
+
+function updateClock(){
+ if(!timezoneName)return;
+
+ try{
+  const now=new Date();
+
+  document.getElementById("clock").textContent=
+   now.toLocaleTimeString("ar-EG",{
+    timeZone:timezoneName,
+    hour:"numeric",
+    minute:"2-digit",
+    second:"2-digit",
+    hour12:true
+   });
+
+  document.getElementById("date").textContent=
+   now.toLocaleDateString("ar-EG",{
+    timeZone:timezoneName,
+    weekday:"long",
+    year:"numeric",
+    month:"long",
+    day:"numeric"
+   });
+
+  const local=getLocalParts(now);
+  const key=getDateKey(local);
+
+  if(lastDateKey && key!==lastDateKey && lastLat!==null){
+   calculatePrayerTimes(lastLat,lastLon);
+  }
+
+  updateNextPrayer();
+
+ }catch(error){
+  console.log(error);
  }
-
- updateNextPrayer(now);
 }
 
 setInterval(updateClock,1000);
-updateClock();
 
 
 // حساب القبلة
@@ -262,7 +274,7 @@ function handleOrientation(event){
   heading=(360-event.alpha)%360;
  }
 
- if(heading===null || qiblaBearing===null) return;
+ if(heading===null || qiblaBearing===null)return;
 
  const angle=(qiblaBearing-heading+360)%360;
 
@@ -273,7 +285,7 @@ function handleOrientation(event){
 }
 
 async function startOrientation(){
- if(orientationStarted) return;
+ if(orientationStarted)return;
 
  try{
   if(typeof DeviceOrientationEvent!=="undefined" &&
@@ -282,7 +294,7 @@ async function startOrientation(){
    const permission=
    await DeviceOrientationEvent.requestPermission();
 
-   if(permission!=="granted") return;
+   if(permission!=="granted")return;
   }
 
   window.addEventListener(
@@ -296,85 +308,82 @@ async function startOrientation(){
   orientationStarted=true;
 
  }catch(error){
-  console.log("Compass error:",error);
- }
-}
-
-
-// حساب مواقيت الصلاة حسب موقع السفينة
-
-function calculatePrayerTimes(lat,lon){
-
- if(typeof PrayTime==="undefined"){
-  document.getElementById("status").textContent=
-  "تعذر تحميل مكتبة المواقيت. تحقق من الإنترنت.";
-  return;
- }
-
- try{
-  const offset=shipUtcOffset;
-
-  // تاريخ اليوم حسب توقيت السفينة
-  const shipDate=getShipDate();
-
-  const year=shipDate.getUTCFullYear();
-  const month=shipDate.getUTCMonth()+1;
-  const day=shipDate.getUTCDate();
-
-  // استخدام واجهة مكتبة PrayTimes الحديثة
-  const calculator=new PrayTime();
-
-  calculator.method("Egypt");
-  calculator.location([lat,lon]);
-  calculator.utcOffset(offset);
-  calculator.format("24h");
-
-  prayerTimes=calculator.getTimes([year,month,day]);
-
-  prayers.forEach(p=>{
-   const element=document.getElementById(p.id);
-   const time=prayerTimes[p.key];
-
-   if(time && time!=="-----"){
-    element.querySelector("span").textContent=
-    format12Hour(time);
-   }
-  });
-
-  calculationLocation={lat:lat,lon:lon};
-  lastShipDateKey=getShipDateKey(shipDate);
-
-  updateNextPrayer(shipDate);
-
-  const sign=offset>=0?"+":"";
-
-  document.getElementById("status").textContent=
-  "تم حساب المواقيت حسب موقع السفينة. توقيت UTC "+
-  sign+offset;
-
- }catch(error){
-  document.getElementById("status").textContent=
-  "حدث خطأ أثناء حساب المواقيت. تحقق من المكتبة.";
   console.log(error);
  }
 }
 
 
-// الصلاة القادمة والعد التنازلي
+// حساب مواقيت الصلاة
 
-function updateNextPrayer(now){
+function calculatePrayerTimes(lat,lon){
 
- if(!prayerTimes) return;
+ if(typeof PrayTime==="undefined"){
+  document.getElementById("status").textContent=
+  "لم يتم تحميل مكتبة مواقيت الصلاة. تحقق من الإنترنت.";
+  return;
+ }
 
- const year=now.getUTCFullYear();
- const month=now.getUTCMonth();
- const day=now.getUTCDate();
+ if(!timezoneName){
+  document.getElementById("status").textContent=
+  "لم يتم تحديد المنطقة الزمنية لموقعك.";
+  return;
+ }
 
- const nowMs=Date.UTC(
-  year,month,day,
-  now.getUTCHours(),
-  now.getUTCMinutes(),
-  now.getUTCSeconds()
+ try{
+  const local=getLocalParts(new Date());
+
+  const calculator=new PrayTime();
+
+  // طريقة الحساب الافتراضية العالمية
+  calculator.method("MWL");
+
+  // موقع السفينة
+  calculator.location([lat,lon]);
+
+  // المنطقة الزمنية الحقيقية حسب GPS
+  calculator.timezone(timezoneName);
+
+  // الحساب الداخلي 24 ساعة فقط
+  calculator.format("24h");
+
+  prayerTimes=calculator.getTimes([
+   local.year,local.month,local.day
+  ]);
+
+  prayers.forEach(p=>{
+   const time=prayerTimes[p.key];
+
+   document.getElementById(p.id)
+   .querySelector("span").textContent=format12Hour(time);
+  });
+
+  lastDateKey=getDateKey(local);
+
+  updateNextPrayer();
+
+  document.getElementById("status").textContent=
+  "تم حساب المواقيت حسب موقعك والمنطقة الزمنية: "+timezoneName;
+
+ }catch(error){
+  console.log("Prayer calculation error:",error);
+  document.getElementById("status").textContent=
+  "حدث خطأ في حساب المواقيت. تحقق من اتصال الإنترنت.";
+ }
+}
+
+
+// الصلاة القادمة
+
+function updateNextPrayer(){
+
+ if(!prayerTimes || !timezoneName)return;
+
+ const now=new Date();
+ const local=getLocalParts(now);
+
+ const todayMs=Date.UTC(
+  local.year,local.month-1,local.day,
+  local.hour,local.minute,local.second
  );
 
  let next=null;
@@ -383,19 +392,18 @@ function updateNextPrayer(now){
  for(const p of prayers){
   const time=prayerTimes[p.key];
 
-  if(!time || time==="-----") continue;
+  if(!time || time==="-----")continue;
 
   const parts=time.split(":");
-  const hour=Number(parts[0]);
-  const minute=Number(parts[1]);
 
-  if(!Number.isFinite(hour) || !Number.isFinite(minute)) continue;
+  const target=Date.UTC(
+   local.year,local.month-1,local.day,
+   Number(parts[0]),Number(parts[1]),0
+  );
 
-  const prayerMs=Date.UTC(year,month,day,hour,minute,0);
-
-  if(prayerMs>nowMs){
+  if(target>todayMs){
    next=p;
-   nextMs=prayerMs;
+   nextMs=target;
    break;
   }
  }
@@ -403,15 +411,11 @@ function updateNextPrayer(now){
  if(next===null){
   next=prayers[0];
 
-  const time=prayerTimes.fajr;
-  if(!time || time==="-----") return;
-
-  const parts=time.split(":");
+  const parts=prayerTimes.fajr.split(":");
 
   nextMs=Date.UTC(
-   year,month,day+1,
-   Number(parts[0]),
-   Number(parts[1]),0
+   local.year,local.month-1,local.day+1,
+   Number(parts[0]),Number(parts[1]),0
   );
  }
 
@@ -421,7 +425,7 @@ function updateNextPrayer(now){
 
  document.getElementById(next.id).classList.add("active");
 
- const remaining=Math.max(0,nextMs-nowMs);
+ const remaining=Math.max(0,nextMs-todayMs);
 
  const hours=Math.floor(remaining/3600000);
  const minutes=Math.floor((remaining%3600000)/60000);
@@ -433,9 +437,9 @@ function updateNextPrayer(now){
   String(seconds).padStart(2,"0");
 
  document.getElementById("nextPrayer").textContent=
- "الصلاة القادمة: "+next.name+
- " — "+format12Hour(prayerTimes[next.key])+
- " | متبقي: "+countdown;
+  "الصلاة القادمة: "+next.name+
+  " — "+format12Hour(prayerTimes[next.key])+
+  " | متبقي: "+countdown;
 }
 
 
@@ -447,31 +451,40 @@ function onPosition(position){
  const lon=position.coords.longitude;
  const accuracy=position.coords.accuracy;
 
- lastLatitude=lat;
- lastLongitude=lon;
-
- // التوقيت البحري التقريبي حسب خط الطول
- const newOffset=getShipOffset(lon);
-
- const offsetChanged=shipUtcOffset!==newOffset;
- shipUtcOffset=newOffset;
+ lastLat=lat;
+ lastLon=lon;
 
  qiblaBearing=calculateQibla(lat,lon);
 
  document.getElementById("locationInfo").textContent=
  "Latitude: "+lat.toFixed(5)+
  " | Longitude: "+lon.toFixed(5)+
- " | Accuracy: "+Math.round(accuracy)+" m"+
- " | UTC: "+(newOffset>=0?"+":"")+newOffset;
+ " | Accuracy: "+Math.round(accuracy)+" m";
 
- if(offsetChanged || !calculationLocation ||
- Math.abs(lat-calculationLocation.lat)>0.01 ||
- Math.abs(lon-calculationLocation.lon)>0.01){
+ try{
+  if(typeof tzlookup!=="function"){
+   throw new Error("Timezone library not loaded");
+  }
 
-  calculatePrayerTimes(lat,lon);
+  const newTimezone=tzlookup(lat,lon);
+  const zoneChanged=timezoneName!==newTimezone;
+
+  timezoneName=newTimezone;
+
+  if(zoneChanged || !prayerTimes ||
+  Math.abs(lat-lastLat)>0.01 ||
+  Math.abs(lon-lastLon)>0.01){
+
+   calculatePrayerTimes(lat,lon);
+  }
+
+  updateClock();
+
+ }catch(error){
+  console.log(error);
+  document.getElementById("status").textContent=
+  "تعذر تحديد المنطقة الزمنية. تحقق من الإنترنت.";
  }
-
- updateClock();
 }
 
 
@@ -496,7 +509,7 @@ function onLocationError(error){
 }
 
 
-// مراقبة الموقع
+// مراقبة GPS
 
 function startGPS(){
 
@@ -507,7 +520,7 @@ function startGPS(){
  }
 
  document.getElementById("status").textContent=
- "جارٍ البحث عن موقع السفينة...";
+ "جارٍ تحديد موقعك والمنطقة الزمنية...";
 
  navigator.geolocation.getCurrentPosition(
   function(position){
@@ -544,142 +557,6 @@ async function startCompass(){
  if(!window.isSecureContext){
   document.getElementById("status").textContent=
   "يجب فتح التطبيق من رابط HTTPS.";
-  return;
- }
-
- if(!navigator.geolocation){
-  document.getElementById("status").textContent=
-  "المتصفح لا يدعم تحديد الموقع.";
-  return;
- }
-
- await startOrientation();
- startGPS();
-}
-
-</script>
-</body>
-</html>
-or.code===2){
-  message="الموقع غير متاح حالياً.";
- }else if(error.code===3){
-  message="انتهت مهلة تحديد الموقع. سنحاول مجدداً.";
- }else{
-  message="حدث خطأ في تحديد الموقع.";
- }
-
- document.getElementById("status").textContent=
- message+" رقم الخطأ: "+error.code;
-}
-
-
-// مراقبة الموقع
-
-function startGPS(){
-
- if(!navigator.geolocation){
-  document.getElementById("status").textContent=
-  "المتصفح لا يدعم GPS.";
-  return;
- }
-
- document.getElementById("status").textContent=
- "جارٍ البحث عن موقعك...";
-
- navigator.geolocation.getCurrentPosition(
-  function(position){
-   onPosition(position);
-
-   if(watchId!==null){
-    navigator.geolocation.clearWatch(watchId);
-   }
-
-   watchId=navigator.geolocation.watchPosition(
-    onPosition,
-    onLocationError,
-    {
-     enableHighAccuracy:false,
-     timeout:60000,
-     maximumAge:30000
-    }
-   );
-  },
-  onLocationError,
-  {
-   enableHighAccuracy:false,
-   timeout:30000,
-   maximumAge:120000
-  }
- );
-}
-
-
-// زر التفعيل
-
-async function startCompass(){
-
- if(!window.isSecureContext){
-  document.getElementById("status").textContent=
-  "يجب فتح التطبيق من رابط HTTPS.";
-  return;
- }
-
- if(!navigator.geolocation){
-  document.getElementById("status").textContent=
-  "المتصفح لا يدعم تحديد الموقع.";
-  return;
- }
-
- await startOrientation();
- startGPS();
-}
-
-</script>
-</body>
-</html>
- "جارٍ البحث عن موقعك...";
-
- navigator.geolocation.getCurrentPosition(
-  function(position){
-   onPosition(position);
-
-   if(watchId!==null){
-    navigator.geolocation.clearWatch(watchId);
-   }
-
-   watchId=navigator.geolocation.watchPosition(
-    onPosition,
-    onLocationError,
-    {
-     enableHighAccuracy:false,
-     timeout:60000,
-     maximumAge:30000
-    }
-   );
-  },
-  onLocationError,
-  {
-   enableHighAccuracy:false,
-   timeout:30000,
-   maximumAge:120000
-  }
- );
-}
-
-
-// زر التفعيل
-
-async function startCompass(){
-
- if(!window.isSecureContext){
-  document.getElementById("status").textContent=
-  "يجب فتح التطبيق من رابط HTTPS.";
-  return;
- }
-
- if(!navigator.geolocation){
-  document.getElementById("status").textContent=
-  "المتصفح لا يدعم تحديد الموقع.";
   return;
  }
 
