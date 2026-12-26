@@ -8,482 +8,273 @@
 <title>نور الصلاة</title>
 
 <style>
-* {
-  box-sizing: border-box;
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;
+ background:linear-gradient(160deg,#031c18,#0b4939);
+ color:#f5df9b;font-family:Tahoma,Arial,sans-serif;
+ text-align:center;display:flex;flex-direction:column;
+ align-items:center;padding:20px 10px 35px
 }
-
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: linear-gradient(160deg, #031c18, #0b4939);
-  color: #f5df9b;
-  font-family: Tahoma, Arial, sans-serif;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 20px 10px 35px;
+.bismillah{font-size:23px;color:#f2d68b;margin:12px 0 15px}
+.salawat{font-size:17px;line-height:1.8;color:#fff0c2;margin-bottom:20px}
+.clock{font-size:32px;font-weight:bold;color:#ffe3a0;margin:8px 0;direction:ltr}
+.date{font-size:15px;color:#d8c99e;margin-bottom:25px}
+.compass-wrap{
+ width:min(370px,94vw);height:min(370px,94vw);
+ position:relative;display:flex;justify-content:center;align-items:center
 }
-
-header {
-  margin-top: 12px;
+.circle{
+ width:84%;height:84%;border-radius:50%;position:relative;
+ border:3px solid #d9b75d;
+ background:conic-gradient(from -126deg,
+ #155b45 0deg 70.6deg,#e0bd67 70.6deg 72deg,
+ #0d493c 72deg 142.6deg,#e0bd67 142.6deg 144deg,
+ #155b45 144deg 214.6deg,#e0bd67 214.6deg 216deg,
+ #0d493c 216deg 286.6deg,#e0bd67 286.6deg 288deg,
+ #155b45 288deg 358.6deg,#e0bd67 358.6deg 360deg);
+ box-shadow:0 0 25px #0008,inset 0 0 20px #0005
 }
-
-.bismillah {
-  font-size: 23px;
-  color: #f2d68b;
-  margin-bottom: 15px;
+.prayer{
+ position:absolute;width:76px;height:54px;
+ transform:translate(-50%,-50%);
+ display:flex;flex-direction:column;justify-content:center;
+ align-items:center;border-radius:12px;color:#fff0c0;
+ font-size:14px;z-index:2;transition:.3s
 }
-
-.salawat {
-  font-size: 17px;
-  line-height: 1.8;
-  color: #fff0c2;
-  margin-bottom: 20px;
+.prayer span{font-size:17px;font-weight:bold;margin-top:4px;direction:ltr}
+.prayer.active{
+ background:#e6c36c;color:#17392c;
+ box-shadow:0 0 15px #ffe6a1;
+ transform:translate(-50%,-50%) scale(1.08)
 }
-
-.clock {
-  font-size: 32px;
-  font-weight: bold;
-  color: #ffe3a0;
-  margin: 8px 0;
-  direction: ltr;
+.fajr{left:50%;top:22%}
+.dhuhr{left:82%;top:40%}
+.asr{left:69%;top:78%}
+.maghrib{left:31%;top:78%}
+.isha{left:18%;top:40%}
+.center-text{
+ position:absolute;left:50%;top:50%;
+ transform:translate(-50%,-50%);
+ color:#f5d88d;font-size:19px;font-weight:bold;
+ white-space:nowrap;text-shadow:0 2px 5px #000;z-index:1
 }
-
-.date {
-  font-size: 15px;
-  color: #d8c99e;
-  margin-bottom: 25px;
+.qibla-pointer{
+ position:absolute;width:0;height:0;left:50%;top:50%;
+ z-index:5;transform:rotate(var(--qibla-angle,0deg));
+ transition:transform .2s linear;display:none
 }
-
-.compass-wrap {
-  width: min(370px, 94vw);
-  height: min(370px, 94vw);
-  position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+.kaaba-marker{
+ position:absolute;width:44px;height:44px;top:-184px;left:-22px;
+ border-radius:50%;background:#e8c66f;border:2px solid #fff0b8;
+ display:flex;align-items:center;justify-content:center;
+ color:#142c20;font-size:24px;box-shadow:0 0 15px #e8c66f;
+ transform:rotate(calc(-1 * var(--qibla-angle,0deg)))
 }
-
-.circle {
-  width: 84%;
-  height: 84%;
-  border-radius: 50%;
-  position: relative;
-  border: 3px solid #d9b75d;
-  background: conic-gradient(
-    from -126deg,
-    #155b45 0deg 70.6deg,
-    #e0bd67 70.6deg 72deg,
-    #0d493c 72deg 142.6deg,
-    #e0bd67 142.6deg 144deg,
-    #155b45 144deg 214.6deg,
-    #e0bd67 214.6deg 216deg,
-    #0d493c 216deg 286.6deg,
-    #e0bd67 286.6deg 288deg,
-    #155b45 288deg 358.6deg,
-    #e0bd67 358.6deg 360deg
-  );
-  box-shadow:
-    0 0 25px #0008,
-    inset 0 0 20px #0005;
+button{
+ border:1px solid #f2d58c;
+ background:linear-gradient(135deg,#d8b45d,#f5df9b);
+ color:#17392c;padding:13px 24px;border-radius:30px;
+ font-size:16px;font-weight:bold;margin-top:20px;cursor:pointer
 }
-
-.prayer {
-  position: absolute;
-  width: 76px;
-  height: 54px;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  border-radius: 12px;
-  color: #fff0c0;
-  font-size: 14px;
-  z-index: 2;
-  transition: .3s;
+.status{
+ color:#f5df9b;font-size:14px;margin-top:15px;
+ line-height:1.8;max-width:330px;min-height:48px
 }
-
-.prayer span {
-  font-size: 17px;
-  font-weight: bold;
-  margin-top: 4px;
-  direction: ltr;
-}
-
-.prayer.active {
-  background: #e6c36c;
-  color: #17392c;
-  box-shadow: 0 0 15px #ffe6a1;
-  transform: translate(-50%, -50%) scale(1.08);
-}
-
-.fajr {
-  left: 50%;
-  top: 22%;
-}
-
-.dhuhr {
-  left: 82%;
-  top: 40%;
-}
-
-.asr {
-  left: 69%;
-  top: 78%;
-}
-
-.maghrib {
-  left: 31%;
-  top: 78%;
-}
-
-.isha {
-  left: 18%;
-  top: 40%;
-}
-
-.center-text {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  color: #f5d88d;
-  font-size: 19px;
-  font-weight: bold;
-  white-space: nowrap;
-  text-shadow: 0 2px 5px #000;
-  z-index: 1;
-}
-
-.qibla-pointer {
-  position: absolute;
-  width: 0;
-  height: 0;
-  left: 50%;
-  top: 50%;
-  z-index: 5;
-  transform: rotate(var(--qibla-angle, 0deg));
-  transition: transform .2s linear;
-  display: none;
-}
-
-.kaaba-marker {
-  position: absolute;
-  width: 44px;
-  height: 44px;
-  top: calc(min(370px, 94vw) * -0.49);
-  left: -22px;
-  border-radius: 50%;
-  background: #e8c66f;
-  border: 2px solid #fff0b8;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #142c20;
-  font-size: 24px;
-  box-shadow: 0 0 15px #e8c66f;
-  transform: rotate(calc(-1 * var(--qibla-angle, 0deg)));
-}
-
-button {
-  border: 1px solid #f2d58c;
-  background: linear-gradient(135deg, #d8b45d, #f5df9b);
-  color: #17392c;
-  padding: 13px 24px;
-  border-radius: 30px;
-  font-size: 16px;
-  font-weight: bold;
-  margin-top: 20px;
-  cursor: pointer;
-}
-
-.status {
-  color: #f5df9b;
-  font-size: 14px;
-  margin-top: 15px;
-  line-height: 1.8;
-  max-width: 330px;
-}
-
-.next-prayer {
-  margin-top: 15px;
-  color: #f8e6b7;
-  font-size: 16px;
-}
+.next-prayer{margin-top:15px;color:#f8e6b7;font-size:16px}
 </style>
 </head>
 
 <body>
 
-<header>
-  <div class="bismillah">بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيمِ</div>
-
-  <div class="salawat">
-    اللهم صلِّ وسلم وبارك على سيدنا محمد ﷺ
-  </div>
-</header>
+<div class="bismillah">بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيمِ</div>
+<div class="salawat">اللهم صلِّ وسلم وبارك على سيدنا محمد ﷺ</div>
 
 <div class="clock" id="clock">00:00:00</div>
 <div class="date" id="date"></div>
 
 <div class="compass-wrap">
+ <div class="circle">
 
-  <div class="circle">
+  <div class="prayer fajr" id="fajr">الفجر<span>05:00</span></div>
+  <div class="prayer dhuhr" id="dhuhr">الظهر<span>12:00</span></div>
+  <div class="prayer asr" id="asr">العصر<span>15:30</span></div>
+  <div class="prayer maghrib" id="maghrib">المغرب<span>18:00</span></div>
+  <div class="prayer isha" id="isha">العشاء<span>19:30</span></div>
 
-    <div class="prayer fajr" id="fajr">
-      الفجر
-      <span>05:00</span>
-    </div>
+  <div class="center-text">الصلاة نور</div>
+ </div>
 
-    <div class="prayer dhuhr" id="dhuhr">
-      الظهر
-      <span>12:00</span>
-    </div>
-
-    <div class="prayer asr" id="asr">
-      العصر
-      <span>15:30</span>
-    </div>
-
-    <div class="prayer maghrib" id="maghrib">
-      المغرب
-      <span>18:00</span>
-    </div>
-
-    <div class="prayer isha" id="isha">
-      العشاء
-      <span>19:30</span>
-    </div>
-
-    <div class="center-text">
-      الصلاة نور
-    </div>
-
-  </div>
-
-  <div class="qibla-pointer" id="qiblaPointer">
-    <div class="kaaba-marker">🕋</div>
-  </div>
-
+ <div class="qibla-pointer" id="qiblaPointer">
+  <div class="kaaba-marker">🕋</div>
+ </div>
 </div>
 
-<div class="next-prayer" id="nextPrayer">
-  جارٍ تحديد الصلاة القادمة...
-</div>
+<div class="next-prayer" id="nextPrayer"></div>
 
-<button onclick="startCompass()">
-  تفعيل بوصلة القبلة
-</button>
-
-<div class="status" id="status">
-  اضغط لتحديد موقعك واتجاه القبلة
-</div>
+<button onclick="startCompass()">تفعيل بوصلة القبلة</button>
+<div class="status" id="status">اضغط لتحديد موقعك واتجاه القبلة</div>
 
 <script>
-const prayers = [
-  {id: "fajr", name: "الفجر", time: "05:00"},
-  {id: "dhuhr", name: "الظهر", time: "12:00"},
-  {id: "asr", name: "العصر", time: "15:30"},
-  {id: "maghrib", name: "المغرب", time: "18:00"},
-  {id: "isha", name: "العشاء", time: "19:30"}
+const prayers=[
+ {id:"fajr",name:"الفجر",time:"05:00"},
+ {id:"dhuhr",name:"الظهر",time:"12:00"},
+ {id:"asr",name:"العصر",time:"15:30"},
+ {id:"maghrib",name:"المغرب",time:"18:00"},
+ {id:"isha",name:"العشاء",time:"19:30"}
 ];
 
-function updateClock() {
-  const now = new Date();
-
-  document.getElementById("clock").textContent =
-    now.toLocaleTimeString("ar-EG", {
-      hour12: false
-    });
-
-  document.getElementById("date").textContent =
-    now.toLocaleDateString("ar-EG", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric"
-    });
-
-  updateNextPrayer(now);
+function updateClock(){
+ const now=new Date();
+ document.getElementById("clock").textContent=
+ now.toLocaleTimeString("ar-EG",{hour12:false});
+ document.getElementById("date").textContent=
+ now.toLocaleDateString("ar-EG",{
+ weekday:"long",year:"numeric",month:"long",day:"numeric"
+ });
+ updateNextPrayer(now);
 }
 
-function updateNextPrayer(now) {
-  const current =
-    now.getHours() * 60 + now.getMinutes();
+function updateNextPrayer(now){
+ const current=now.getHours()*60+now.getMinutes();
+ let next=null;
 
-  let next = null;
+ prayers.forEach(p=>{
+  const parts=p.time.split(":");
+  const minutes=Number(parts[0])*60+Number(parts[1]);
+  document.getElementById(p.id).classList.remove("active");
+  if(minutes>current && next===null) next=p;
+ });
 
-  prayers.forEach(p => {
-    const parts = p.time.split(":");
-    const minutes =
-      Number(parts[0]) * 60 + Number(parts[1]);
-
-    const element = document.getElementById(p.id);
-    element.classList.remove("active");
-
-    if (minutes > current && next === null) {
-      next = p;
-    }
-  });
-
-  if (next === null) {
-    next = prayers[0];
-  }
-
-  document.getElementById(next.id).classList.add("active");
-
-  document.getElementById("nextPrayer").textContent =
-    "الصلاة القادمة: " + next.name + " — " + next.time;
+ if(next===null) next=prayers[0];
+ document.getElementById(next.id).classList.add("active");
+ document.getElementById("nextPrayer").textContent=
+ "الصلاة القادمة: "+next.name+" — "+next.time;
 }
 
-setInterval(updateClock, 1000);
+setInterval(updateClock,1000);
 updateClock();
 
+let qiblaBearing=null;
+let compassStarted=false;
 
-// حساب اتجاه القبلة
+function calculateQibla(lat,lon){
+ const kaabaLat=21.4225;
+ const kaabaLon=39.8262;
+ const rad=v=>v*Math.PI/180;
+ const deg=v=>v*180/Math.PI;
 
-let qiblaBearing = null;
-let compassStarted = false;
+ const phi1=rad(lat);
+ const phi2=rad(kaabaLat);
+ const deltaLon=rad(kaabaLon-lon);
 
-function calculateQibla(lat, lon) {
-  const kaabaLat = 21.4225;
-  const kaabaLon = 39.8262;
+ const y=Math.sin(deltaLon)*Math.cos(phi2);
+ const x=Math.cos(phi1)*Math.sin(phi2)-
+ Math.sin(phi1)*Math.cos(phi2)*Math.cos(deltaLon);
 
-  const toRad = value => value * Math.PI / 180;
-  const toDeg = value => value * 180 / Math.PI;
-
-  const phi1 = toRad(lat);
-  const phi2 = toRad(kaabaLat);
-  const deltaLon = toRad(kaabaLon - lon);
-
-  const y = Math.sin(deltaLon) * Math.cos(phi2);
-
-  const x =
-    Math.cos(phi1) * Math.sin(phi2) -
-    Math.sin(phi1) * Math.cos(phi2) *
-    Math.cos(deltaLon);
-
-  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+ return (deg(Math.atan2(y,x))+360)%360;
 }
 
+function handleOrientation(event){
+ let heading=null;
 
-// تحريك مؤشر الكعبة حسب اتجاه الهاتف
+ if(typeof event.webkitCompassHeading==="number"){
+  heading=event.webkitCompassHeading;
+ }else if(typeof event.alpha==="number" && event.absolute===true){
+  heading=(360-event.alpha)%360;
+ }
 
-function handleOrientation(event) {
-  let heading = null;
+ if(heading===null || qiblaBearing===null) return;
 
-  if (typeof event.webkitCompassHeading === "number") {
-    heading = event.webkitCompassHeading;
-  } else if (
-    typeof event.alpha === "number" &&
-    event.absolute === true
-  ) {
-    heading = (360 - event.alpha) % 360;
-  }
+ const angle=(qiblaBearing-heading+360)%360;
 
-  if (heading === null || qiblaBearing === null) {
-    return;
-  }
+ document.getElementById("qiblaPointer")
+ .style.setProperty("--qibla-angle",angle+"deg");
 
-  const angle = (qiblaBearing - heading + 360) % 360;
-
-  document.getElementById("qiblaPointer")
-    .style.setProperty("--qibla-angle", angle + "deg");
-
-  document.getElementById("qiblaPointer").style.display = "block";
-
-  document.getElementById("status").textContent =
-    "تم تحديد القبلة. حرّك الهاتف حتى تصبح الكعبة باتجاه الشمال أمامك.";
+ document.getElementById("qiblaPointer").style.display="block";
+ document.getElementById("status").textContent=
+ "تم تشغيل البوصلة. حرّك الهاتف لتحديد اتجاه القبلة.";
 }
 
+function getLocation(){
+ const status=document.getElementById("status");
 
-// تفعيل الموقع والبوصلة
+ status.textContent="جارٍ تحديد موقعك... قد يستغرق ذلك بعض الوقت.";
 
-async function startCompass() {
-  const status = document.getElementById("status");
+ navigator.geolocation.getCurrentPosition(
+  function(position){
+   const lat=position.coords.latitude;
+   const lon=position.coords.longitude;
 
-  if (!navigator.geolocation) {
-    status.textContent = "المتصفح لا يدعم تحديد الموقع.";
+   qiblaBearing=calculateQibla(lat,lon);
+
+   status.textContent=
+   "تم تحديد الموقع بنجاح. اتجاه القبلة من الشمال: "+
+   qiblaBearing.toFixed(1)+" درجة. جارٍ تشغيل البوصلة.";
+
+   startOrientation();
+  },
+  function(error){
+   let message="تعذر تحديد الموقع.";
+
+   if(error.code===1) message="لم تسمح للمتصفح بالوصول إلى موقعك.";
+   if(error.code===2) message="الموقع غير متاح. تحقق من GPS والإنترنت.";
+   if(error.code===3) message="انتهت مهلة تحديد الموقع. حاول مرة أخرى.";
+
+   status.textContent=message;
+   compassStarted=false;
+  },
+  {
+   enableHighAccuracy:false,
+   timeout:60000,
+   maximumAge:300000
+  }
+ );
+}
+
+async function startOrientation(){
+ if(compassStarted) return;
+
+ try{
+  if(typeof DeviceOrientationEvent!=="undefined" &&
+  typeof DeviceOrientationEvent.requestPermission==="function"){
+   const permission=await DeviceOrientationEvent.requestPermission();
+
+   if(permission!=="granted"){
+    document.getElementById("status").textContent=
+    "لم يتم السماح باستخدام مستشعر البوصلة.";
     return;
+   }
   }
 
-  status.textContent = "جارٍ طلب موقعك...";
+  window.addEventListener("deviceorientationabsolute",handleOrientation,true);
+  window.addEventListener("deviceorientation",handleOrientation,true);
 
-  navigator.geolocation.getCurrentPosition(
-    async function(position) {
-      const lat = position.coords.latitude;
-      const lon = position.coords.longitude;
+  compassStarted=true;
 
-      qiblaBearing = calculateQibla(lat, lon);
+  document.getElementById("status").textContent=
+  "تم تحديد الموقع. انتظر قراءة البوصلة.";
 
-      status.textContent =
-        "تم تحديد موقعك. اتجاه القبلة من الشمال: " +
-        qiblaBearing.toFixed(1) + " درجة. جارٍ تشغيل البوصلة...";
+ }catch(error){
+  document.getElementById("status").textContent=
+  "تعذر تشغيل مستشعر البوصلة على هذا المتصفح.";
+ }
+}
 
-      if (compassStarted) return;
+function startCompass(){
+ if(!navigator.geolocation){
+  document.getElementById("status").textContent=
+  "متصفحك لا يدعم تحديد الموقع.";
+  return;
+ }
 
-      compassStarted = true;
+ if(!window.isSecureContext){
+  document.getElementById("status").textContent=
+  "يجب فتح التطبيق من رابط HTTPS.";
+  return;
+ }
 
-      try {
-        if (
-          typeof DeviceOrientationEvent !== "undefined" &&
-          typeof DeviceOrientationEvent.requestPermission === "function"
-        ) {
-          const permission =
-            await DeviceOrientationEvent.requestPermission();
-
-          if (permission !== "granted") {
-            status.textContent =
-              "لم يتم السماح باستخدام البوصلة.";
-            compassStarted = false;
-            return;
-          }
-        }
-
-        window.addEventListener(
-          "deviceorientationabsolute",
-          handleOrientation,
-          true
-        );
-
-        window.addEventListener(
-          "deviceorientation",
-          handleOrientation,
-          true
-        );
-
-        status.textContent =
-          "تم تحديد الموقع. حرّك الهاتف لتحديد اتجاه القبلة.";
-
-      } catch (error) {
-        status.textContent =
-          "تعذر تشغيل البوصلة. تحقق من إعدادات المستشعرات.";
-        compassStarted = false;
-      }
-    },
-
-    function(error) {
-      let message = "تعذر تحديد الموقع.";
-
-      if (error.code === 1) {
-        message = "لم تسمح للمتصفح بالوصول إلى موقعك.";
-      } else if (error.code === 2) {
-        message = "الموقع غير متاح حالياً.";
-      } else if (error.code === 3) {
-        message = "انتهت مهلة تحديد الموقع.";
-      }
-
-      status.textContent = message;
-    },
-
-    {
-      enableHighAccuracy: true,
-      timeout: 15000,
-      maximumAge: 0
-    }
-  );
+ getLocation();
 }
 </script>
 
