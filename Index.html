@@ -175,7 +175,7 @@ updateClock();
 let qiblaBearing=null;
 let watchId=null;
 let compassStarted=false;
-let lastPositionTime=null;
+let orientationStarted=false;
 
 function calculateQibla(lat,lon){
  const kaabaLat=21.4225;
@@ -216,16 +216,13 @@ function handleOrientation(event){
  .style.setProperty("--qibla-angle",angle+"deg");
 
  document.getElementById("qiblaPointer").style.display="block";
-
- document.getElementById("status").textContent=
- "الموقع محدث. اتجاه القبلة محسوب حسب موقعك الحالي.";
 }
 
 
 // تشغيل مستشعر الاتجاه
 
 async function startOrientation(){
- if(compassStarted) return;
+ if(orientationStarted) return;
 
  try{
   if(typeof DeviceOrientationEvent!=="undefined" &&
@@ -249,7 +246,7 @@ async function startOrientation(){
    "deviceorientation",handleOrientation,true
   );
 
-  compassStarted=true;
+  orientationStarted=true;
 
  }catch(error){
   document.getElementById("status").textContent=
@@ -266,7 +263,6 @@ function onPosition(position){
  const accuracy=position.coords.accuracy;
 
  qiblaBearing=calculateQibla(lat,lon);
- lastPositionTime=position.timestamp;
 
  document.getElementById("locationInfo").textContent=
  "Latitude: "+lat.toFixed(5)+
@@ -276,11 +272,10 @@ function onPosition(position){
  document.getElementById("status").textContent=
  "تم استقبال موقعك بنجاح. اتجاه القبلة: "+
  qiblaBearing.toFixed(1)+" درجة من الشمال.";
-
 }
 
 
-// أخطاء GPS
+// أخطاء GPS مع إظهار رقم الخطأ
 
 function onLocationError(error){
  let message="";
@@ -288,16 +283,38 @@ function onLocationError(error){
  if(error.code===1){
   message="إذن الموقع مرفوض. راجع أذونات Chrome.";
  }else if(error.code===2){
-  message="إشارة الموقع غير متاحة حالياً. نحتفظ بآخر موقع صالح.";
+  message="الموقع غير متاح حالياً. تحقق من إشارة GPS.";
  }else if(error.code===3){
-  message="تأخر GPS في إرسال الموقع. ما زلنا ننتظر تحديثاً.";
+  message="انتهت مهلة طلب الموقع (خطأ 3). حاول مرة أخرى.";
+ }else{
+  message="خطأ غير معروف في تحديد الموقع.";
  }
 
- document.getElementById("status").textContent=message;
+ document.getElementById("status").textContent=
+ message+" رقم الخطأ: "+error.code;
 }
 
 
-// بدء مراقبة الموقع باستمرار
+// بدء مراقبة الموقع بعد الحصول على أول موقع
+
+function startWatching(){
+ if(watchId!==null){
+  navigator.geolocation.clearWatch(watchId);
+ }
+
+ watchId=navigator.geolocation.watchPosition(
+  onPosition,
+  onLocationError,
+  {
+   enableHighAccuracy:false,
+   timeout:60000,
+   maximumAge:30000
+  }
+ );
+}
+
+
+// طلب الموقع الأول
 
 function startGPS(){
  const status=document.getElementById("status");
@@ -307,23 +324,22 @@ function startGPS(){
   return;
  }
 
- status.textContent=
- "جارٍ البحث عن موقعك. انتظر حتى يستقبل الهاتف إشارة GPS...";
+ status.textContent="جارٍ طلب موقعك الأول من الهاتف...";
 
- if(watchId!==null){
-  navigator.geolocation.clearWatch(watchId);
- }
-
- watchId=navigator.geolocation.watchPosition(
-  onPosition,
-  onLocationError,
+ navigator.geolocation.getCurrentPosition(
+  function(position){
+   onPosition(position);
+   startWatching();
+  },
+  function(error){
+   onLocationError(error);
+  },
   {
-   enableHighAccuracy:true,
-   timeout:120000,
-   maximumAge:30000
+   enableHighAccuracy:false,
+   timeout:30000,
+   maximumAge:120000
   }
  );
-
 }
 
 
@@ -342,11 +358,12 @@ async function startCompass(){
   return;
  }
 
+ status.textContent="جاري تشغيل الموقع والبوصلة...";
+
  await startOrientation();
 
  startGPS();
 }
-
 </script>
 </body>
 </html>
