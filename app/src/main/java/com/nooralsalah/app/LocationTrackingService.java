@@ -28,8 +28,8 @@ public class LocationTrackingService extends Service {
  @Override public void onCreate(){super.onCreate();locationManager=(LocationManager)getSystemService(LOCATION_SERVICE);createChannel();}
  @Override public int onStartCommand(Intent intent,int flags,int startId){
   Notification n;
-  if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O)n=new Notification.Builder(this,CHANNEL_ID).setContentTitle("نور الصلاة").setContentText("تحديث قصير للموقع").setSmallIcon(android.R.drawable.ic_menu_mylocation).setOngoing(false).build();
-  else n=new Notification.Builder(this).setContentTitle("نور الصلاة").setContentText("تحديث قصير للموقع").setSmallIcon(android.R.drawable.ic_menu_mylocation).setOngoing(false).build();
+  if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O)n=new Notification.Builder(this,CHANNEL_ID).setContentTitle(AppLanguage.text(this, "نور الصلاة", "Noor Prayer")).setContentText(AppLanguage.text(this, "تحديث قصير للموقع", "Brief location update")).setSmallIcon(android.R.drawable.ic_menu_mylocation).setOngoing(false).build();
+  else n=new Notification.Builder(this).setContentTitle(AppLanguage.text(this, "نور الصلاة", "Noor Prayer")).setContentText(AppLanguage.text(this, "تحديث قصير للموقع", "Brief location update")).setSmallIcon(android.R.drawable.ic_menu_mylocation).setOngoing(false).build();
   if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q)startForeground(NOTIFICATION_ID,n,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);else startForeground(NOTIFICATION_ID,n);
   beginLocationFix();return START_NOT_STICKY;
  }
@@ -82,7 +82,7 @@ public class LocationTrackingService extends Service {
  }
  private void createChannel(){
   if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O){
-   NotificationChannel c=new NotificationChannel(CHANNEL_ID,"تحديث الموقع الدوري",NotificationManager.IMPORTANCE_LOW);
+   NotificationChannel c=new NotificationChannel(CHANNEL_ID,AppLanguage.text(this,"تحديث الموقع الدوري","Periodic location update"),NotificationManager.IMPORTANCE_LOW);
    NotificationManager m=getSystemService(NotificationManager.class);if(m!=null)m.createNotificationChannel(c);
   }
  }
