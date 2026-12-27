@@ -119,7 +119,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                     }, 103);
                     return;
                 }
-                startNativeLocationUpdates();
+                LocationTrackingService.start(MainActivity.this);
             });
         }
 
