@@ -254,9 +254,18 @@ function updateClock(){
 
 setInterval(updateClock,1000);
 
+let qiblaMagneticDeclination=0;
+
 function calculateQibla(lat,lon){
  const kaabaLat=21.4225;
  const kaabaLon=39.8262;
+
+ // تصحيح الفرق بين الشمال الحقيقي والمغناطيسي في تطبيق Android
+ try{
+  if(window.Android && typeof Android.getMagneticDeclination==="function"){
+   qiblaMagneticDeclination=Android.getMagneticDeclination(lat,lon);
+  }
+ }catch(error){ qiblaMagneticDeclination=0; }
 
  const rad=v=>v*Math.PI/180;
  const deg=v=>v*180/Math.PI;
@@ -286,7 +295,7 @@ function handleOrientation(event){
 
  if(heading===null || qiblaBearing===null)return;
 
- const targetAngle=(qiblaBearing-heading+360)%360;
+ const targetAngle=(qiblaBearing-heading-qiblaMagneticDeclination+720)%360;
 
  // تنعيم حركة المؤشر مع مراعاة الانتقال بين 359 و0 درجة
  if(smoothQiblaAngle===null){
