@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         webView.loadUrl("file:///android_asset/index.html");
     }
 
-    private class AndroidBridge {
+    public class AndroidBridge {
         @JavascriptInterface
         public boolean schedulePrayer(String key, String type, long timeMillis) {
             return PrayerScheduler.schedule(MainActivity.this, key, type, timeMillis);
