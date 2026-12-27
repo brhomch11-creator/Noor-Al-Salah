@@ -11,12 +11,23 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.hardware.GeomagneticField;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.view.Surface;
 import android.webkit.GeolocationPermissions;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements SensorEventListener {
+    private SensorManager sensorManager;
+    private Sensor rotationSensor;
+    private boolean compassActive = false;
+    private final float[] rotationMatrix = new float[9];
+    private final float[] adjustedRotationMatrix = new float[9];
+    private final float[] orientationAngles = new float[3];
     private WebView webView;
     private boolean pageLoaded = false;
 
@@ -45,6 +56,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
+        if (sensorManager != null) rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         webView = new WebView(this);
         setContentView(webView);
 
@@ -78,6 +91,18 @@ public class MainActivity extends Activity {
     }
 
     public class AndroidBridge {
+        @JavascriptInterface
+        public boolean startNativeCompass() {
+            if (sensorManager == null || rotationSensor == null) return false;
+            runOnUiThread(() -> {
+                if (!compassActive) {
+                    compassActive = sensorManager.registerListener(
+                            MainActivity.this, rotationSensor, SensorManager.SENSOR_DELAY_UI);
+                }
+            });
+            return true;
+        }
+
         @JavascriptInterface
         public float getMagneticDeclination(double latitude, double longitude) {
             GeomagneticField field = new GeomagneticField(
@@ -157,4 +182,43 @@ public class MainActivity extends Activity {
         if (webView != null && webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
     }
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (event.sensor.getType() != Sensor.TYPE_ROTATION_VECTOR || webView == null) return;
+        SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values);
+        int rotation = getWindowManager().getDefaultDisplay().getRotation();
+        int axisX = SensorManager.AXIS_X;
+        int axisY = SensorManager.AXIS_Y;
+        if (rotation == Surface.ROTATION_90) {
+            axisX = SensorManager.AXIS_Y;
+            axisY = SensorManager.AXIS_MINUS_X;
+        } else if (rotation == Surface.ROTATION_180) {
+            axisX = SensorManager.AXIS_MINUS_X;
+            axisY = SensorManager.AXIS_MINUS_Y;
+        } else if (rotation == Surface.ROTATION_270) {
+            axisX = SensorManager.AXIS_MINUS_Y;
+            axisY = SensorManager.AXIS_X;
+        }
+        SensorManager.remapCoordinateSystem(rotationMatrix, axisX, axisY, adjustedRotationMatrix);
+        SensorManager.getOrientation(adjustedRotationMatrix, orientationAngles);
+        double heading = (Math.toDegrees(orientationAngles[0]) + 360.0) % 360.0;
+        String script = "if(window.onNativeCompassHeading)window.onNativeCompassHeading(" + heading + ");";
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(script, null);
+        });
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
+    }
+
+    @Override
+    protected void onPause() {
+        if (sensorManager != null && compassActive) {
+            sensorManager.unregisterListener(this);
+            compassActive = false;
+        }
+        super.onPause();
+    }
+
 }
