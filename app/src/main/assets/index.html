@@ -91,6 +91,8 @@ button{
 .settings-panel label{display:block;margin:14px 0;line-height:1.8}
 .settings-panel input[type=range]{width:100%;accent-color:#d9b75d}
 .settings-panel input[type=checkbox]{accent-color:#d9b75d}
+.settings-panel select{width:100%;margin-top:7px;padding:10px;border-radius:9px;border:1px solid #d9b75d;background:#fff8e6;color:#17392c;font:inherit}
+html[dir="ltr"] .settings-panel{text-align:left}
 .settings-panel button{margin:6px 3px;padding:10px 15px;font-size:14px}
 .settings-note{font-size:12px;color:#e8d8ad;line-height:1.7}
 
@@ -128,7 +130,7 @@ button{
 بانتظار تحديد موقعك
 </div>
 
-<button onclick="startCompass()">تفعيل الموقع والقبلة</button>
+<button id="startCompassButton" onclick="startCompass()">تفعيل الموقع والقبلة</button>
 
 <div class="status" id="status">
 اضغط لتحديد موقعك وحساب المواقيت
@@ -136,20 +138,23 @@ button{
 
 <div class="location-info" id="locationInfo"></div>
 
-<button class="settings-toggle" type="button" onclick="requestAutomaticAdhan()">🔔 تفعيل الأذان التلقائي</button>
+<button class="settings-toggle" id="automaticAdhanButton" type="button" onclick="requestAutomaticAdhan()">🔔 تفعيل الأذان التلقائي</button>
 <div class="status" id="alarmStatus">لم يتم تفعيل المنبّه بعد</div>
-<button class="settings-toggle" type="button" onclick="toggleSettings()">⚙️ الإعدادات</button>
+<button class="settings-toggle" id="settingsButton" type="button" onclick="toggleSettings()">⚙️ الإعدادات</button>
 <section class="settings-panel" id="settingsPanel">
- <h3>إعدادات الأذان</h3>
- <label><input type="checkbox" id="adhanEnabled" checked> تفعيل صوت الأذان</label>
- <label><input type="checkbox" id="fajrEnabled" checked> تفعيل أذان الفجر</label>
- <label>مستوى الصوت: <strong id="volumeValue">80%</strong>
+ <h3 id="settingsTitle">إعدادات الأذان</h3>
+ <label><span id="languageLabel">لغة التطبيق</span>
+  <select id="languageChoice" aria-label="لغة التطبيق"><option value="auto">تلقائي حسب الهاتف</option><option value="ar">العربية</option><option value="en">English</option></select>
+ </label>
+ <label><input type="checkbox" id="adhanEnabled" checked> <span id="adhanEnabledLabel">تفعيل صوت الأذان</span></label>
+ <label><input type="checkbox" id="fajrEnabled" checked> <span id="fajrEnabledLabel">تفعيل أذان الفجر</span></label>
+ <label><span id="volumeLabel">مستوى الصوت:</span> <strong id="volumeValue">80%</strong>
   <input type="range" id="adhanVolume" min="0" max="100" value="80">
  </label>
- <button type="button" onclick="testAdhan(false)">تجربة الأذان</button>
- <button type="button" onclick="testAdhan(true)">تجربة أذان الفجر</button>
- <button type="button" onclick="stopAdhanTest()">إيقاف الصوت</button>
- <p class="settings-note">تُحفظ الإعدادات على هذا الجهاز. يمكنك تفعيل المنبّه التلقائي من الزر أعلى الإعدادات. يلزم السماح بالتنبيهات والمنبّهات الدقيقة.</p>
+ <button id="testAdhanButton" type="button" onclick="testAdhan(false)">تجربة الأذان</button>
+ <button id="testFajrButton" type="button" onclick="testAdhan(true)">تجربة أذان الفجر</button>
+ <button id="stopAdhanButton" type="button" onclick="stopAdhanTest()">إيقاف الصوت</button>
+ <p class="settings-note" id="settingsNote">تُحفظ الإعدادات على هذا الجهاز. يمكنك تفعيل المنبّه التلقائي من الزر أعلى الإعدادات. يلزم السماح بالتنبيهات والمنبّهات الدقيقة.</p>
 </section>
 
 
@@ -157,6 +162,27 @@ button{
 <script src="https://cdn.jsdelivr.net/npm/tz-lookup@6.1.25/tz.js"></script>
 
 <script>
+
+const LANGUAGE_TEXT={
+ ar:{appName:"نور الصلاة",startCompass:"تفعيل الموقع والقبلة",waitingLocation:"بانتظار تحديد موقعك",statusPress:"اضغط لتحديد موقعك وحساب المواقيت",automaticAdhan:"🔔 تفعيل الأذان التلقائي",alarmNotEnabled:"لم يتم تفعيل المنبّه بعد",settings:"⚙️ الإعدادات",settingsTitle:"إعدادات الأذان",language:"لغة التطبيق",auto:"تلقائي حسب الهاتف",adhanEnabled:"تفعيل صوت الأذان",fajrEnabled:"تفعيل أذان الفجر",volume:"مستوى الصوت:",testAdhan:"تجربة الأذان",testFajr:"تجربة أذان الفجر",stopAdhan:"إيقاف الصوت",settingsNote:"تُحفظ الإعدادات على هذا الجهاز. يمكنك تفعيل المنبّه التلقائي من الزر أعلى الإعدادات. يلزم السماح بالتنبيهات والمنبّهات الدقيقة.",fajr:"الفجر",dhuhr:"الظهر",asr:"العصر",maghrib:"المغرب",isha:"العشاء",next:"الصلاة القادمة: ",remaining:" | متبقي: ",am:"ص",pm:"م",permissionDenied:"إذن الوصول إلى الموقع مرفوض. يرجى السماح بالوصول إلى الموقع.",locationUnavailableNow:"الموقع غير متاح حاليًا. تأكد من تشغيل GPS.",locationTimeout:"استغرق تحديد الموقع وقتًا طويلًا. سنحاول مجددًا.",locationError:"حدث خطأ أثناء تحديد الموقع. حاول مرة أخرى.",locationStarting:"جارٍ تحديد موقعك عبر GPS...",noLocationSupport:"تعذر تشغيل خدمة الموقع الأصلية في التطبيق.",locationSecure:"يجب فتح التطبيق من رابط آمن يبدأ بـ HTTPS.",compassError:"تعذر تشغيل البوصلة على هذا الجهاز.",prayerLibError:"تعذر تحميل حساب مواقيت الصلاة. تحقق من اتصال الإنترنت.",timezoneMissing:"لم يتم تحديد المنطقة الزمنية لموقعك.",calculationSuccess:"تم تحديد موقعك وحساب مواقيت الصلاة بنجاح.",calculationError:"حدث خطأ أثناء حساب مواقيت الصلاة. تحقق من اتصال الإنترنت.",alarmPermission:"اسمح الآن للتطبيق بجدولة المنبّهات الدقيقة، ثم ارجع إلى التطبيق.",needLocation:"اضغط أولاً على تفعيل الموقع والقبلة حتى نحسب المواقيت.",alarmsPrepared:"تم تجهيز {count} موعد أذان للأيام السبعة القادمة.",alarmFailed:"تعذر تجهيز المنبّه. تحقق من أذونات التطبيق.",alarmNotAllowed:"لم يُسمح بعد بجدولة المنبّهات الدقيقة.",appOnly:"هذه الميزة تعمل داخل تطبيق أندرويد المثبّت.",disabledSound:"هذا الصوت متوقف من الإعدادات.",soundFailed:"تعذر تشغيل الصوت. تحقق من اتصال الإنترنت ثم حاول مجدداً.",footerDescription:"تم تصميم وتطوير هذا التطبيق وبناؤه بجهد شخصي.",footerDeveloper:"صاحب العمل والمطوّر: إبراهيم الشيخ",footerCopyright:"جميع الحقوق محفوظة © 2026"},
+ en:{appName:"Noor Prayer",startCompass:"Enable Location & Qibla",waitingLocation:"Waiting for your location",statusPress:"Tap to find your location and calculate prayer times",automaticAdhan:"🔔 Enable automatic Adhan",alarmNotEnabled:"Prayer alerts are not enabled yet",settings:"⚙️ Settings",settingsTitle:"Adhan Settings",language:"App language",auto:"Automatic (phone language)",adhanEnabled:"Enable Adhan sound",fajrEnabled:"Enable Fajr Adhan",volume:"Volume:",testAdhan:"Test Adhan",testFajr:"Test Fajr Adhan",stopAdhan:"Stop sound",settingsNote:"Settings are saved on this device. Enable automatic alerts using the button above. Notification and exact-alarm permissions are required.",fajr:"Fajr",dhuhr:"Dhuhr",asr:"Asr",maghrib:"Maghrib",isha:"Isha",next:"Next prayer: ",remaining:" | Remaining: ",am:"AM",pm:"PM",permissionDenied:"Location permission was denied. Please allow location access.",locationUnavailableNow:"Location is currently unavailable. Make sure GPS is on.",locationTimeout:"Getting your location took too long. We will try again.",locationError:"An error occurred while finding your location. Please try again.",locationStarting:"Finding your location using GPS...",noLocationSupport:"The app's native location service could not be started.",locationSecure:"Open the app from a secure HTTPS address.",compassError:"The compass could not be started on this device.",prayerLibError:"Could not load the prayer-time calculator. Check your internet connection.",timezoneMissing:"Could not determine the time zone for your location.",calculationSuccess:"Your location was found and prayer times were calculated successfully.",calculationError:"An error occurred while calculating prayer times. Check your internet connection.",alarmPermission:"Allow the app to schedule exact alarms, then return to the app.",needLocation:"First tap Enable Location & Qibla to calculate prayer times.",alarmsPrepared:"Prepared {count} prayer alerts for the next seven days.",alarmFailed:"Could not prepare prayer alerts. Check app permissions.",alarmNotAllowed:"Permission to schedule exact alarms has not been granted.",appOnly:"This feature works inside the installed Android app.",disabledSound:"This sound is disabled in Settings.",soundFailed:"Could not play the audio. Check your internet connection and try again.",footerDescription:"Designed and developed independently.",footerDeveloper:"Created by: Ibrahim Al-Sheikh",footerCopyright:"All rights reserved © 2026"}
+};
+let languageChoice="auto",currentLanguage="ar";
+function tr(key){return LANGUAGE_TEXT[currentLanguage][key]||LANGUAGE_TEXT.ar[key]||key;}
+function resolveLanguage(){languageChoice=localStorage.getItem("noorLanguageChoice")||"auto";const device=(navigator.language||"ar").toLowerCase();currentLanguage=languageChoice==="auto"?(device.startsWith("ar")?"ar":"en"):languageChoice;}
+function applyLanguage(){
+ resolveLanguage();document.documentElement.lang=currentLanguage;document.documentElement.dir=currentLanguage==="ar"?"rtl":"ltr";document.title=tr("appName");
+ const ids={startCompassButton:"startCompass",automaticAdhanButton:"automaticAdhan",settingsButton:"settings",settingsTitle:"settingsTitle",languageLabel:"language",adhanEnabledLabel:"adhanEnabled",fajrEnabledLabel:"fajrEnabled",volumeLabel:"volume",testAdhanButton:"testAdhan",testFajrButton:"testFajr",stopAdhanButton:"stopAdhan",settingsNote:"settingsNote",footerAppName:"appName",footerDescription:"footerDescription",footerDeveloper:"footerDeveloper",footerCopyright:"footerCopyright"};
+ Object.keys(ids).forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=tr(ids[id]);});
+ const next=document.getElementById("nextPrayer");if(next&&!prayerTimes)next.textContent=tr("waitingLocation");
+ const status=document.getElementById("status");if(status&&!lastLat)status.textContent=tr("statusPress");
+ const alarm=document.getElementById("alarmStatus");if(alarm&&alarm.textContent==="لم يتم تفعيل المنبّه بعد")alarm.textContent=tr("alarmNotEnabled");
+ prayers.forEach(p=>{const el=document.getElementById(p.id);if(el&&el.firstChild)el.firstChild.nodeValue=tr(p.key);});
+ const choice=document.getElementById("languageChoice");if(choice)choice.value=languageChoice;
+ if(prayerTimes&&lastLat!==null)calculatePrayerTimes(lastLat,lastLon);
+}
+function setLanguageChoice(value){localStorage.setItem("noorLanguageChoice",value);applyLanguage();}
+
 const prayers=[
  {id:"fajr",name:"الفجر",key:"fajr"},
  {id:"dhuhr",name:"الظهر",key:"dhuhr"},
@@ -183,7 +209,7 @@ function format12Hour(time){
 
  if(!Number.isFinite(hour)||!minute) return "--:--";
 
- const period=hour>=12?"م":"ص";
+ const period=hour>=12?tr("pm"):tr("am");
  hour=hour%12;
  if(hour===0)hour=12;
 
@@ -221,7 +247,7 @@ function updateClock(){
   const now=new Date();
 
   document.getElementById("clock").textContent=
-   now.toLocaleTimeString("ar-EG",{
+   now.toLocaleTimeString(currentLanguage==="ar"?"ar-EG":"en-US",{
     timeZone:timezoneName,
     hour:"numeric",
     minute:"2-digit",
@@ -230,7 +256,7 @@ function updateClock(){
    });
 
   document.getElementById("date").textContent=
-   now.toLocaleDateString("ar-EG",{
+   now.toLocaleDateString(currentLanguage==="ar"?"ar-EG":"en-US",{
     timeZone:timezoneName,
     weekday:"long",
     year:"numeric",
@@ -332,21 +358,19 @@ async function startOrientation(){
   orientationStarted=true;
  }catch(error){
   console.log(error);
-  document.getElementById("status").textContent="تعذر تشغيل البوصلة على هذا الجهاز.";
+  document.getElementById("status").textContent=tr("compassError");
  }
 }
 
 function calculatePrayerTimes(lat,lon){
 
  if(typeof PrayTime==="undefined"){
-  document.getElementById("status").textContent=
-  "تعذر تحميل حساب مواقيت الصلاة. تحقق من اتصال الإنترنت.";
+  document.getElementById("status").textContent=tr("prayerLibError");
   return;
  }
 
  if(!timezoneName){
-  document.getElementById("status").textContent=
-  "لم يتم تحديد المنطقة الزمنية لموقعك.";
+  document.getElementById("status").textContent=tr("timezoneMissing");
   return;
  }
 
@@ -374,13 +398,11 @@ function calculatePrayerTimes(lat,lon){
   updateNextPrayer();
   scheduleNativeAlarms(lat,lon);
 
-  document.getElementById("status").textContent=
-  "تم تحديد موقعك وحساب مواقيت الصلاة بنجاح.";
+  document.getElementById("status").textContent=tr("calculationSuccess");
 
  }catch(error){
   console.log("Prayer calculation error:",error);
-  document.getElementById("status").textContent=
-  "حدث خطأ أثناء حساب مواقيت الصلاة. تحقق من اتصال الإنترنت.";
+  document.getElementById("status").textContent=tr("calculationError");
  }
 }
 
@@ -445,10 +467,7 @@ function updateNextPrayer(){
   String(minutes).padStart(2,"0")+":"+
   String(seconds).padStart(2,"0");
 
- document.getElementById("nextPrayer").textContent=
-  "الصلاة القادمة: "+next.name+
-  " — "+format12Hour(prayerTimes[next.key])+
-  " | متبقي: "+countdown;
+ document.getElementById("nextPrayer").textContent=tr("next")+tr(next.key)+" — "+format12Hour(prayerTimes[next.key])+tr("remaining")+countdown;
 }
 
 function onPosition(position){
@@ -493,25 +512,25 @@ function onLocationError(error){
  let message="";
 
  if(error.code===1){
-  message="إذن الوصول إلى الموقع مرفوض. يرجى السماح بالوصول إلى الموقع.";
+  message=tr("permissionDenied");
  }else if(error.code===2){
-  message="الموقع غير متاح حاليًا. تأكد من تشغيل GPS.";
+  message=tr("locationUnavailableNow");
  }else if(error.code===3){
-  message="استغرق تحديد الموقع وقتًا طويلًا. سنحاول مجددًا.";
+  message=tr("locationTimeout");
  }else{
-  message="حدث خطأ أثناء تحديد الموقع. حاول مرة أخرى.";
+  message=tr("locationError");
  }
 
  document.getElementById("status").textContent=message;
 }
 
 function startGPS(){
- document.getElementById("status").textContent="جارٍ تحديد موقعك عبر GPS...";
+ document.getElementById("status").textContent=tr("locationStarting");
  if(window.Android && typeof Android.startNativeLocation==="function"){
   Android.startNativeLocation();
   return;
  }
- document.getElementById("status").textContent="تعذر تشغيل خدمة الموقع الأصلية في التطبيق.";
+ document.getElementById("status").textContent=tr("noLocationSupport");
 }
 
 window.onNativeLocation=function(latitude,longitude,accuracy){
@@ -526,7 +545,7 @@ async function startCompass(){
 
  if(!window.isSecureContext){
   document.getElementById("status").textContent=
-  "يجب فتح التطبيق من رابط آمن يبدأ بـ HTTPS.";
+  tr("locationSecure");
   return;
  }
 
@@ -584,29 +603,26 @@ function scheduleNativeAlarms(lat,lon){
    });
   }
   document.getElementById("alarmStatus").textContent=
-   "تم تجهيز "+scheduled+" موعد أذان للأيام السبعة القادمة.";
+   tr("alarmsPrepared").replace("{count}",scheduled);
  }catch(error){
   console.log("Alarm scheduling error:",error);
-  document.getElementById("alarmStatus").textContent=
-   "تعذر تجهيز المنبّه. تحقق من أذونات التطبيق.";
+  document.getElementById("alarmStatus").textContent=tr("alarmFailed");
  }
 }
 
 function requestAutomaticAdhan(){
  if(!window.Android){
   document.getElementById("alarmStatus").textContent=
-   "هذه الميزة تعمل داخل تطبيق أندرويد المثبّت.";
+   tr("appOnly");
   return;
  }
  if(!Android.hasExactAlarmPermission()){
-  document.getElementById("alarmStatus").textContent=
-   "اسمح الآن للتطبيق بجدولة المنبّهات الدقيقة، ثم ارجع إلى التطبيق.";
+  document.getElementById("alarmStatus").textContent=tr("alarmPermission");
   Android.requestExactAlarmPermission();
   return;
  }
  if(lastLat===null || lastLon===null || !timezoneName){
-  document.getElementById("alarmStatus").textContent=
-   "اضغط أولاً على تفعيل الموقع والقبلة حتى نحسب المواقيت.";
+  document.getElementById("alarmStatus").textContent=tr("needLocation");
   return;
  }
  scheduleNativeAlarms(lastLat,lastLon);
@@ -620,7 +636,7 @@ function refreshAlarmPermission(){
  }
  if(!allowed){
   document.getElementById("alarmStatus").textContent=
-   "لم يُسمح بعد بجدولة المنبّهات الدقيقة.";
+   tr("alarmNotAllowed");
  }
 }
 
@@ -661,16 +677,17 @@ function changeVolume(value,save=true){
 }
 function testAdhan(isFajr){
  const enabled=document.getElementById(isFajr?"fajrEnabled":"adhanEnabled").checked;
- if(!enabled){alert("هذا الصوت متوقف من الإعدادات.");return;}
+ if(!enabled){alert(tr("disabledSound"));return;}
  stopAdhanTest();
  adhanTestPlayer=new Audio(isFajr?FAJR_URL:ADHAN_URL);
  adhanTestPlayer.volume=Number(document.getElementById("adhanVolume").value)/100;
- adhanTestPlayer.play().catch(()=>alert("تعذر تشغيل الصوت. تحقق من اتصال الإنترنت ثم حاول مجدداً."));
+ adhanTestPlayer.play().catch(()=>alert(tr("soundFailed")));
 }
 function stopAdhanTest(){
  if(adhanTestPlayer){adhanTestPlayer.pause();adhanTestPlayer.currentTime=0;adhanTestPlayer=null;}
 }
 document.addEventListener("DOMContentLoaded",loadAdhanSettings);
+document.addEventListener("DOMContentLoaded",()=>{const selector=document.getElementById("languageChoice");if(selector){selector.value=localStorage.getItem("noorLanguageChoice")||"auto";selector.addEventListener("change",e=>setLanguageChoice(e.target.value));}applyLanguage();});
 
 // استعادة آخر موقع محفوظ ثم طلب تحديث قصير عند فتح التطبيق.
 function restoreLocationAndRefresh(){
@@ -697,10 +714,10 @@ document.addEventListener("DOMContentLoaded",()=>{
 
 
 <footer class="creator-credit">
- <strong>نور الصلاة</strong>
- تم تصميم وتطوير هذا التطبيق وبناؤه بجهد شخصي.
- <strong>صاحب العمل والمطوّر: إبراهيم الشيخ</strong>
- <small>جميع الحقوق محفوظة © 2026</small>
+ <strong id="footerAppName">نور الصلاة</strong>
+ <span id="footerDescription">تم تصميم وتطوير هذا التطبيق وبناؤه بجهد شخصي.</span>
+ <strong id="footerDeveloper">صاحب العمل والمطوّر: إبراهيم الشيخ</strong>
+ <small id="footerCopyright">جميع الحقوق محفوظة © 2026</small>
 </footer>
 </body>
 </html>
