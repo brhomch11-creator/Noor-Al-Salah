@@ -20,6 +20,10 @@ import android.webkit.GeolocationPermissions;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Looper;
 
 public class MainActivity extends Activity implements SensorEventListener {
     private SensorManager sensorManager;
@@ -33,6 +37,8 @@ public class MainActivity extends Activity implements SensorEventListener {
     private boolean pageLoaded = false;
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
+    private LocationManager locationManager;
+    private LocationListener nativeLocationListener;
 
     private boolean hasLocationPermission() {
         return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -60,6 +66,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
+        locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
         if (sensorManager != null) rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         webView = new WebView(this);
         setContentView(webView);
@@ -102,6 +109,20 @@ public class MainActivity extends Activity implements SensorEventListener {
     }
 
     public class AndroidBridge {
+        @JavascriptInterface
+        public void startNativeLocation() {
+            runOnUiThread(() -> {
+                if (!hasLocationPermission()) {
+                    requestPermissions(new String[]{
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                    }, 103);
+                    return;
+                }
+                startNativeLocationUpdates();
+            });
+        }
+
         @JavascriptInterface
         public boolean startNativeCompass() {
             if (sensorManager == null || rotationSensor == null) return false;
@@ -168,7 +189,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == 100 || requestCode == 102) {
+        if (requestCode == 100 || requestCode == 102 || requestCode == 103) {
             boolean granted = hasLocationPermission();
             if (pendingGeoCallback != null) {
                 pendingGeoCallback.invoke(
@@ -176,11 +197,63 @@ public class MainActivity extends Activity implements SensorEventListener {
                 pendingGeoCallback = null;
                 pendingGeoOrigin = null;
             }
+            if (requestCode == 103 && granted) {
+                startNativeLocationUpdates();
+            }
             if (requestCode == 100) {
                 requestNotificationPermissionIfNeeded();
                 loadAppPage();
             }
         }
+    }
+
+    private void startNativeLocationUpdates() {
+        if (locationManager == null) {
+            sendNativeLocationError("خدمة الموقع غير متاحة على الهاتف.");
+            return;
+        }
+        try {
+            Location last = null;
+            try { last = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER); }
+            catch (SecurityException ignored) { }
+            if (last != null) sendNativeLocation(last);
+
+            if (nativeLocationListener == null) {
+                nativeLocationListener = new LocationListener() {
+                    @Override public void onLocationChanged(Location location) {
+                        sendNativeLocation(location);
+                    }
+                    @Override public void onProviderEnabled(String provider) { }
+                    @Override public void onProviderDisabled(String provider) {
+                        sendNativeLocationError("فعّل GPS من إعدادات الهاتف.");
+                    }
+                };
+            }
+            locationManager.removeUpdates(nativeLocationListener);
+            locationManager.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER, 5000L, 5f,
+                    nativeLocationListener, Looper.getMainLooper());
+            if (last == null) sendNativeLocationError("جارٍ انتظار إشارة GPS...");
+        } catch (SecurityException e) {
+            sendNativeLocationError("إذن الموقع غير ممنوح لأندرويد.");
+        } catch (IllegalArgumentException e) {
+            sendNativeLocationError("خدمة GPS غير متاحة. تحقق من تشغيل الموقع.");
+        }
+    }
+
+    private void sendNativeLocation(Location location) {
+        if (webView == null || location == null) return;
+        String js = "if(window.onNativeLocation)window.onNativeLocation("
+                + location.getLatitude() + "," + location.getLongitude() + ","
+                + location.getAccuracy() + ");";
+        webView.evaluateJavascript(js, null);
+    }
+
+    private void sendNativeLocationError(String message) {
+        if (webView == null) return;
+        String safe = message.replace("\\", "\\\\").replace("'", "\\'");
+        webView.evaluateJavascript(
+                "if(window.onNativeLocationError)window.onNativeLocationError('" + safe + "');", null);
     }
 
     @Override
