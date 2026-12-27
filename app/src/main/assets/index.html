@@ -672,43 +672,23 @@ function stopAdhanTest(){
 }
 document.addEventListener("DOMContentLoaded",loadAdhanSettings);
 
-// استعادة آخر موقع محفوظ فور فتح التطبيق، ثم تشغيل خدمة GPS المستمرة.
-function restoreLocationAndStartTracking(){
+// استعادة آخر موقع محفوظ ثم طلب تحديث قصير عند فتح التطبيق.
+function restoreLocationAndRefresh(){
  try{
   if(window.Android && typeof Android.getSavedLocation==="function"){
    const saved=Android.getSavedLocation();
    if(saved){
     const point=JSON.parse(saved);
-    if(Number.isFinite(point.lat) && Number.isFinite(point.lon)){
+    if(Number.isFinite(point.lat)&&Number.isFinite(point.lon)){
      onPosition({coords:{latitude:point.lat,longitude:point.lon,accuracy:point.accuracy||0}});
-     document.getElementById("status").textContent="تم استعادة آخر موقع محفوظ، جارٍ تحديث GPS...";
+     document.getElementById("status").textContent="تم تحميل آخر موقع محفوظ.";
     }
    }
   }
-  if(window.Android && typeof Android.startNativeLocation==="function"){
-   Android.startNativeLocation();
-  }
+  if(window.Android && typeof Android.startNativeLocation==="function") Android.startNativeLocation();
  }catch(error){console.log("Location restore:",error);}
 }
-document.addEventListener("DOMContentLoaded",()=>{
- setTimeout(restoreLocationAndStartTracking,700);
-});
-
-// عندما تكون الصفحة مفتوحة، اقرأ آخر إحداثيات خزنتها خدمة الخلفية.
-setInterval(()=>{
- try{
-  if(!document.hidden && window.Android && Android.getSavedLocation){
-   const saved=Android.getSavedLocation();
-   if(saved){
-    const point=JSON.parse(saved);
-    if(Number.isFinite(point.lat) && Number.isFinite(point.lon)){
-     const changed=lastLat===null || Math.abs(point.lat-lastLat)>0.0005 || Math.abs(point.lon-lastLon)>0.0005;
-     if(changed) onPosition({coords:{latitude:point.lat,longitude:point.lon,accuracy:point.accuracy||0}});
-    }
-   }
-  }
- }catch(error){}
-},10000);
+document.addEventListener("DOMContentLoaded",()=>setTimeout(restoreLocationAndRefresh,700));
 document.addEventListener("DOMContentLoaded",()=>{
  document.getElementById("adhanVolume").addEventListener("input",e=>changeVolume(e.target.value,false));
 });
