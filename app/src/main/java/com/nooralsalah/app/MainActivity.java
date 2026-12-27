@@ -124,6 +124,16 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
 
         @JavascriptInterface
+        public String getSavedLocation() {
+            android.content.SharedPreferences p =
+                    getSharedPreferences("NoorSettings", MODE_PRIVATE);
+            if (!p.contains("schedule_lat") || !p.contains("schedule_lon")) return "";
+            return "{\\"lat\\":" + p.getFloat("schedule_lat", 0f)
+                    + ",\\"lon\\":" + p.getFloat("schedule_lon", 0f)
+                    + ",\\"accuracy\\":" + p.getFloat("last_location_accuracy", 0f) + "}";
+        }
+
+        @JavascriptInterface
         public boolean startNativeCompass() {
             if (sensorManager == null || rotationSensor == null) return false;
             compassRequested = true;
@@ -203,7 +213,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                 pendingGeoOrigin = null;
             }
             if (requestCode == 103 && granted) {
-                startNativeLocationUpdates();
+                LocationTrackingService.start(this);
             }
             if (requestCode == 100) {
                 requestNotificationPermissionIfNeeded();
