@@ -79,7 +79,7 @@ public class MainActivity extends Activity implements SensorEventListener {
             }
         });
 
-        // لا نحمّل صفحة WebView قبل حسم إذن الموقع، حتى لا تحفظ WebView رفضًا مبكرًا.
+        // لا نحمّل صفحة WebView قبل حسم إذن الموقع.
         if (Build.VERSION.SDK_INT >= 23 && !hasLocationPermission()) {
             requestPermissions(new String[]{
                     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -108,10 +108,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface
         public float getMagneticDeclination(double latitude, double longitude) {
             GeomagneticField field = new GeomagneticField(
-                    (float) latitude,
-                    (float) longitude,
-                    0f,
-                    System.currentTimeMillis());
+                    (float) latitude, (float) longitude, 0f, System.currentTimeMillis());
             return field.getDeclination();
         }
 
@@ -161,21 +158,9 @@ public class MainActivity extends Activity implements SensorEventListener {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-
         if (requestCode == 100) {
-            // سواء اختار المستخدم الموقع الدقيق أو التقريبي، نتابع تشغيل التطبيق.
             requestNotificationPermissionIfNeeded();
             loadAppPage();
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (webView != null) {
-            webView.postDelayed(() ->
-                    webView.evaluateJavascript("if(window.refreshAlarmPermission){refreshAlarmPermission();}", null),
-                    500);
         }
     }
 
@@ -184,6 +169,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         if (webView != null && webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
     }
+
     @Override
     public void onSensorChanged(SensorEvent event) {
         if (event.sensor.getType() != Sensor.TYPE_ROTATION_VECTOR || webView == null) return;
@@ -214,9 +200,15 @@ public class MainActivity extends Activity implements SensorEventListener {
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
     }
 
+    // دالة واحدة تجمع تحديث الصلاحيات وإعادة تشغيل البوصلة عند العودة للتطبيق.
     @Override
     protected void onResume() {
         super.onResume();
+        if (webView != null) {
+            webView.postDelayed(() ->
+                    webView.evaluateJavascript("if(window.refreshAlarmPermission){refreshAlarmPermission();}", null),
+                    500);
+        }
         if (compassRequested && sensorManager != null && rotationSensor != null && !compassActive) {
             compassActive = sensorManager.registerListener(
                     this, rotationSensor, SensorManager.SENSOR_DELAY_UI);
@@ -231,5 +223,4 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
         super.onPause();
     }
-
 }
