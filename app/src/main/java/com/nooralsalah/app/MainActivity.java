@@ -128,9 +128,9 @@ public class MainActivity extends Activity implements SensorEventListener {
             android.content.SharedPreferences p =
                     getSharedPreferences("NoorSettings", MODE_PRIVATE);
             if (!p.contains("schedule_lat") || !p.contains("schedule_lon")) return "";
-            return "{\\"lat\\":" + p.getFloat("schedule_lat", 0f)
-                    + ",\\"lon\\":" + p.getFloat("schedule_lon", 0f)
-                    + ",\\"accuracy\\":" + p.getFloat("last_location_accuracy", 0f) + "}";
+            return "{\"lat\":" + p.getFloat("schedule_lat", 0f)
+                    + ",\"lon\":" + p.getFloat("schedule_lon", 0f)
+                    + ",\"accuracy\":" + p.getFloat("last_location_accuracy", 0f) + "}";
         }
 
         @JavascriptInterface
