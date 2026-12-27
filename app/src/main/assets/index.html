@@ -132,6 +132,8 @@ button{
 
 <div class="location-info" id="locationInfo"></div>
 
+<button class="settings-toggle" type="button" onclick="requestAutomaticAdhan()">🔔 تفعيل الأذان التلقائي</button>
+<div class="status" id="alarmStatus">لم يتم تفعيل المنبّه بعد</div>
 <button class="settings-toggle" type="button" onclick="toggleSettings()">⚙️ الإعدادات</button>
 <section class="settings-panel" id="settingsPanel">
  <h3>إعدادات الأذان</h3>
@@ -143,7 +145,7 @@ button{
  <button type="button" onclick="testAdhan(false)">تجربة الأذان</button>
  <button type="button" onclick="testAdhan(true)">تجربة أذان الفجر</button>
  <button type="button" onclick="stopAdhanTest()">إيقاف الصوت</button>
- <p class="settings-note">تُحفظ الإعدادات على هذا الجهاز. تجربة الصوت تحتاج إلى اتصال بالإنترنت. هذه الخيارات لا تتحكم بعدُ في الأذان المجدول عند إغلاق التطبيق.</p>
+ <p class="settings-note">تُحفظ الإعدادات على هذا الجهاز. يمكنك تفعيل المنبّه التلقائي من الزر أعلى الإعدادات. يلزم السماح بالتنبيهات والمنبّهات الدقيقة.</p>
 </section>
 
 
@@ -356,6 +358,7 @@ function calculatePrayerTimes(lat,lon){
 
   lastDateKey=getDateKey(local);
   updateNextPrayer();
+  scheduleNativeAlarms(lat,lon);
 
   document.getElementById("status").textContent=
   "تم تحديد موقعك وحساب مواقيت الصلاة بنجاح.";
@@ -537,6 +540,96 @@ async function startCompass(){
  await startOrientation();
  startGPS();
 }
+
+
+function zonedDateToEpoch(year,month,day,hour,minute,zone){
+ const target=Date.UTC(year,month-1,day,hour,minute,0);
+ let guess=target;
+ const formatter=new Intl.DateTimeFormat("en-GB",{
+  timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",
+  hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
+ });
+ for(let i=0;i<4;i++){
+  const parts={};
+  formatter.formatToParts(new Date(guess)).forEach(p=>{
+   if(p.type!=="literal")parts[p.type]=Number(p.value);
+  });
+  const represented=Date.UTC(parts.year,parts.month-1,parts.day,parts.hour,parts.minute,parts.second);
+  const delta=target-represented;
+  guess+=delta;
+  if(Math.abs(delta)<1000)break;
+ }
+ return guess;
+}
+
+function scheduleNativeAlarms(lat,lon){
+ if(!window.Android || !Android.schedulePrayer)return;
+ try{
+  Android.clearPrayerAlarms();
+  const base=getLocalParts(new Date());
+  let scheduled=0;
+  for(let offset=0;offset<7;offset++){
+   const date=new Date(Date.UTC(base.year,base.month-1,base.day+offset));
+   const y=date.getUTCFullYear(),m=date.getUTCMonth()+1,d=date.getUTCDate();
+   const calculator=new PrayTime();
+   calculator.method("MWL");
+   calculator.location([lat,lon]);
+   calculator.timezone(timezoneName);
+   calculator.format("24h");
+   const times=calculator.getTimes([y,m,d]);
+   const dateKey=y+"_"+String(m).padStart(2,"0")+"_"+String(d).padStart(2,"0");
+   prayers.forEach(p=>{
+    const value=times[p.key];
+    if(!value || value==="-----")return;
+    const pieces=value.split(":");
+    const hour=Number(pieces[0]),minute=Number(pieces[1]);
+    if(!Number.isFinite(hour)||!Number.isFinite(minute))return;
+    const epoch=zonedDateToEpoch(y,m,d,hour,minute,timezoneName);
+    const type=p.key==="fajr"?"fajr":"normal";
+    if(Android.schedulePrayer(p.key+"_"+dateKey,type,epoch))scheduled++;
+   });
+  }
+  document.getElementById("alarmStatus").textContent=
+   "تم تجهيز "+scheduled+" موعد أذان للأيام السبعة القادمة.";
+ }catch(error){
+  console.log("Alarm scheduling error:",error);
+  document.getElementById("alarmStatus").textContent=
+   "تعذر تجهيز المنبّه. تحقق من أذونات التطبيق.";
+ }
+}
+
+function requestAutomaticAdhan(){
+ if(!window.Android){
+  document.getElementById("alarmStatus").textContent=
+   "هذه الميزة تعمل داخل تطبيق أندرويد المثبّت.";
+  return;
+ }
+ if(!Android.hasExactAlarmPermission()){
+  document.getElementById("alarmStatus").textContent=
+   "اسمح الآن للتطبيق بجدولة المنبّهات الدقيقة، ثم ارجع إلى التطبيق.";
+  Android.requestExactAlarmPermission();
+  return;
+ }
+ if(lastLat===null || lastLon===null || !timezoneName){
+  document.getElementById("alarmStatus").textContent=
+   "اضغط أولاً على تفعيل الموقع والقبلة حتى نحسب المواقيت.";
+  return;
+ }
+ scheduleNativeAlarms(lastLat,lastLon);
+}
+
+function refreshAlarmPermission(){
+ if(!window.Android)return;
+ const allowed=Android.hasExactAlarmPermission();
+ if(allowed && lastLat!==null && timezoneName){
+  scheduleNativeAlarms(lastLat,lastLon);
+ }
+ if(!allowed){
+  document.getElementById("alarmStatus").textContent=
+   "لم يُسمح بعد بجدولة المنبّهات الدقيقة.";
+ }
+}
+
 
 let adhanTestPlayer=null;
 const ADHAN_URL="https://raw.githubusercontent.com/brhomch11-creator/Noor-Al-Salah/main/azan.mp3";
