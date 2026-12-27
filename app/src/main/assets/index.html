@@ -641,6 +641,13 @@ function saveAdhanSettings(){
   fajr:document.getElementById("fajrEnabled").checked,
   volume:Number(document.getElementById("adhanVolume").value)
  }));
+ if(window.Android && Android.saveAdhanSettings){
+  Android.saveAdhanSettings(
+   document.getElementById("adhanEnabled").checked,
+   document.getElementById("fajrEnabled").checked,
+   Number(document.getElementById("adhanVolume").value)
+  );
+ }
 }
 function loadAdhanSettings(){
  let saved={};
