@@ -506,42 +506,21 @@ function onLocationError(error){
 }
 
 function startGPS(){
-
- if(!navigator.geolocation){
-  document.getElementById("status").textContent=
-  "جهازك أو المتصفح لا يدعم تحديد الموقع.";
+ document.getElementById("status").textContent="جارٍ تحديد موقعك عبر GPS...";
+ if(window.Android && typeof Android.startNativeLocation==="function"){
+  Android.startNativeLocation();
   return;
  }
-
- document.getElementById("status").textContent=
- "جارٍ تحديد موقعك وحساب مواقيت الصلاة...";
-
- navigator.geolocation.getCurrentPosition(
-  function(position){
-   onPosition(position);
-
-   if(watchId!==null){
-    navigator.geolocation.clearWatch(watchId);
-   }
-
-   watchId=navigator.geolocation.watchPosition(
-    onPosition,
-    onLocationError,
-    {
-     enableHighAccuracy:true,
-     timeout:60000,
-     maximumAge:10000
-    }
-   );
-  },
-  onLocationError,
-  {
-   enableHighAccuracy:true,
-   timeout:60000,
-   maximumAge:0
-  }
- );
+ document.getElementById("status").textContent="تعذر تشغيل خدمة الموقع الأصلية في التطبيق.";
 }
+
+window.onNativeLocation=function(latitude,longitude,accuracy){
+ onPosition({coords:{latitude:latitude,longitude:longitude,accuracy:accuracy}});
+};
+
+window.onNativeLocationError=function(message){
+ document.getElementById("status").textContent=message;
+};
 
 async function startCompass(){
 
