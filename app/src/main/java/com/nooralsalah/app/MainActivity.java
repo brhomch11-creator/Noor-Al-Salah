@@ -144,6 +144,11 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
 
         @JavascriptInterface
+        public void savePrayerLocation(double latitude, double longitude, String timezone) {
+            PrayerScheduler.saveLocation(MainActivity.this, latitude, longitude, timezone);
+        }
+
+        @JavascriptInterface
         public boolean schedulePrayer(String key, String type, long timeMillis) {
             return PrayerScheduler.schedule(MainActivity.this, key, type, timeMillis);
         }
