@@ -18,9 +18,8 @@ jobs:
       - name: Prepare audio files
         run: |
           mkdir -p app/src/main/res/raw
-          curl --retry 6 --retry-all-errors --retry-delay 3 --retry-max-time 120 -fL https://raw.githubusercontent.com/brhomch11-creator/Noor-Al-Salah/main/azan.mp3 -o app/src/main/res/raw/azan.mp3
-          curl --retry 6 --retry-all-errors --retry-delay 3 --retry-max-time 120 -fL https://raw.githubusercontent.com/brhomch11-creator/Noor-Al-Salah/main/fajr.mp3 -o app/src/main/res/raw/fajr.mp3
-
+          cp azan.mp3 app/src/main/res/raw/azan.mp3
+          cp fajr.mp3 app/src/main/res/raw/fajr.mp3
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
