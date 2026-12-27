@@ -558,6 +558,7 @@ function zonedDateToEpoch(year,month,day,hour,minute,zone){
 function scheduleNativeAlarms(lat,lon){
  if(!window.Android || !Android.schedulePrayer)return;
  try{
+  if(Android.savePrayerLocation){Android.savePrayerLocation(lat,lon,timezoneName);}
   Android.clearPrayerAlarms();
   const base=getLocalParts(new Date());
   let scheduled=0;
