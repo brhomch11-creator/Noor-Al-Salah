@@ -31,6 +31,8 @@ public class MainActivity extends Activity implements SensorEventListener {
     private final float[] orientationAngles = new float[3];
     private WebView webView;
     private boolean pageLoaded = false;
+    private GeolocationPermissions.Callback pendingGeoCallback;
+    private String pendingGeoOrigin;
 
     private boolean hasLocationPermission() {
         return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -74,8 +76,16 @@ public class MainActivity extends Activity implements SensorEventListener {
             @Override
             public void onGeolocationPermissionsShowPrompt(
                     String origin, GeolocationPermissions.Callback callback) {
-                boolean allowed = hasLocationPermission();
-                callback.invoke(origin, allowed, false);
+                if (hasLocationPermission()) {
+                    callback.invoke(origin, true, false);
+                } else {
+                    pendingGeoOrigin = origin;
+                    pendingGeoCallback = callback;
+                    requestPermissions(new String[]{
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                    }, 102);
+                }
             }
         });
 
@@ -158,9 +168,18 @@ public class MainActivity extends Activity implements SensorEventListener {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == 100) {
-            requestNotificationPermissionIfNeeded();
-            loadAppPage();
+        if (requestCode == 100 || requestCode == 102) {
+            boolean granted = hasLocationPermission();
+            if (pendingGeoCallback != null) {
+                pendingGeoCallback.invoke(
+                        pendingGeoOrigin, granted, false);
+                pendingGeoCallback = null;
+                pendingGeoOrigin = null;
+            }
+            if (requestCode == 100) {
+                requestNotificationPermissionIfNeeded();
+                loadAppPage();
+            }
         }
     }
 
