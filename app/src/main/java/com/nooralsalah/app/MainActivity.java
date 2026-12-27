@@ -18,6 +18,29 @@ import android.os.Build;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private boolean pageLoaded = false;
+
+    private boolean hasLocationPermission() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void loadAppPage() {
+        if (webView != null && !pageLoaded) {
+            pageLoaded = true;
+            webView.loadUrl("file:///android_asset/index.html");
+        }
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,30 +60,21 @@ public class MainActivity extends Activity {
             @Override
             public void onGeolocationPermissionsShowPrompt(
                     String origin, GeolocationPermissions.Callback callback) {
-                boolean allowed = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-                        == PackageManager.PERMISSION_GRANTED
-                        || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
-                        == PackageManager.PERMISSION_GRANTED;
+                boolean allowed = hasLocationPermission();
                 callback.invoke(origin, allowed, false);
             }
         });
 
-        if (Build.VERSION.SDK_INT >= 23 &&
-                checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED) {
+        // لا نحمّل صفحة WebView قبل حسم إذن الموقع، حتى لا تحفظ WebView رفضًا مبكرًا.
+        if (Build.VERSION.SDK_INT >= 23 && !hasLocationPermission()) {
             requestPermissions(new String[]{
                     Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION
             }, 100);
+        } else {
+            requestNotificationPermissionIfNeeded();
+            loadAppPage();
         }
-
-        if (Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
-        }
-
-        webView.loadUrl("file:///android_asset/index.html");
     }
 
     public class AndroidBridge {
@@ -114,6 +128,17 @@ public class MainActivity extends Activity {
                     startActivity(intent);
                 }
             });
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+
+        if (requestCode == 100) {
+            // سواء اختار المستخدم الموقع الدقيق أو التقريبي، نتابع تشغيل التطبيق.
+            requestNotificationPermissionIfNeeded();
+            loadAppPage();
         }
     }
 
