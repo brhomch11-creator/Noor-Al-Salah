@@ -29,14 +29,14 @@ public class AdhanService extends Service {
         Notification notification;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             notification = new Notification.Builder(this, CHANNEL_ID)
-                    .setContentTitle("نور الصلاة")
-                    .setContentText("حان وقت الصلاة")
+                    .setContentTitle(AppLanguage.text(this, "نور الصلاة", "Noor Prayer"))
+                    .setContentText(AppLanguage.text(this, "حان وقت الصلاة", "It is time to pray"))
                     .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                     .setOngoing(true).build();
         } else {
             notification = new Notification.Builder(this)
-                    .setContentTitle("نور الصلاة")
-                    .setContentText("حان وقت الصلاة")
+                    .setContentTitle(AppLanguage.text(this, "نور الصلاة", "Noor Prayer"))
+                    .setContentText(AppLanguage.text(this, "حان وقت الصلاة", "It is time to pray"))
                     .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                     .setOngoing(true).build();
         }
@@ -79,7 +79,7 @@ public class AdhanService extends Service {
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID, "تنبيهات الأذان", NotificationManager.IMPORTANCE_HIGH);
+                    CHANNEL_ID, AppLanguage.text(this, "تنبيهات الأذان", "Adhan alerts"), NotificationManager.IMPORTANCE_HIGH);
             NotificationManager manager = getSystemService(NotificationManager.class);
             manager.createNotificationChannel(channel);
         }
