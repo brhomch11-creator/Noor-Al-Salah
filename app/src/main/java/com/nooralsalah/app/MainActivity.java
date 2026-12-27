@@ -69,6 +69,15 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void saveAdhanSettings(boolean enabled, boolean fajr, int volume) {
+            getSharedPreferences("NoorSettings", MODE_PRIVATE).edit()
+                    .putBoolean("adhan_enabled", enabled)
+                    .putBoolean("fajr_enabled", fajr)
+                    .putInt("adhan_volume", Math.max(0, Math.min(100, volume)))
+                    .apply();
+        }
+
+        @JavascriptInterface
         public void clearPrayerAlarms() {
             PrayerScheduler.cancelAll(MainActivity.this);
         }
