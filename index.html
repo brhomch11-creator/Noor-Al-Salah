@@ -62,7 +62,7 @@ body{
 .qibla-pointer{
  position:absolute;width:0;height:0;left:50%;top:50%;
  z-index:5;transform:rotate(var(--qibla-angle,0deg));
- transition:transform .2s linear;display:none
+ transition:none;display:none
 }
 .kaaba-marker{
  position:absolute;width:44px;height:44px;top:-184px;left:-22px;
@@ -273,6 +273,8 @@ function calculateQibla(lat,lon){
  return (deg(Math.atan2(y,x))+360)%360;
 }
 
+let smoothQiblaAngle=null;
+
 function handleOrientation(event){
  let heading=null;
 
@@ -284,10 +286,18 @@ function handleOrientation(event){
 
  if(heading===null || qiblaBearing===null)return;
 
- const angle=(qiblaBearing-heading+360)%360;
+ const targetAngle=(qiblaBearing-heading+360)%360;
+
+ // تنعيم حركة المؤشر مع مراعاة الانتقال بين 359 و0 درجة
+ if(smoothQiblaAngle===null){
+  smoothQiblaAngle=targetAngle;
+ }else{
+  let difference=((targetAngle-smoothQiblaAngle+540)%360)-180;
+  smoothQiblaAngle=(smoothQiblaAngle+difference*0.12+360)%360;
+ }
 
  document.getElementById("qiblaPointer")
- .style.setProperty("--qibla-angle",angle+"deg");
+ .style.setProperty("--qibla-angle",smoothQiblaAngle+"deg");
 
  document.getElementById("qiblaPointer").style.display="block";
 }
