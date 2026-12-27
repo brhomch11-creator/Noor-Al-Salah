@@ -83,6 +83,17 @@ button{
 }
 .next-prayer{margin-top:15px;color:#f8e6b7;font-size:16px;line-height:1.8}
 .location-info{display:none}
+
+.settings-toggle{margin:18px auto 8px}
+.settings-panel{display:none;width:min(340px,94vw);margin:14px auto;padding:18px;background:#0b4939;border:1px solid #d9b75d;border-radius:18px;color:#fff0c2;text-align:right}
+.settings-panel.open{display:block}
+.settings-panel h3{color:#f5df9b;text-align:center;margin-top:0}
+.settings-panel label{display:block;margin:14px 0;line-height:1.8}
+.settings-panel input[type=range]{width:100%;accent-color:#d9b75d}
+.settings-panel input[type=checkbox]{accent-color:#d9b75d}
+.settings-panel button{margin:6px 3px;padding:10px 15px;font-size:14px}
+.settings-note{font-size:12px;color:#e8d8ad;line-height:1.7}
+
 </style>
 </head>
 
@@ -120,6 +131,21 @@ button{
 </div>
 
 <div class="location-info" id="locationInfo"></div>
+
+<button class="settings-toggle" type="button" onclick="toggleSettings()">⚙️ الإعدادات</button>
+<section class="settings-panel" id="settingsPanel">
+ <h3>إعدادات الأذان</h3>
+ <label><input type="checkbox" id="adhanEnabled" checked> تفعيل صوت الأذان</label>
+ <label><input type="checkbox" id="fajrEnabled" checked> تفعيل أذان الفجر</label>
+ <label>مستوى الصوت: <strong id="volumeValue">80%</strong>
+  <input type="range" id="adhanVolume" min="0" max="100" value="80">
+ </label>
+ <button type="button" onclick="testAdhan(false)">تجربة الأذان</button>
+ <button type="button" onclick="testAdhan(true)">تجربة أذان الفجر</button>
+ <button type="button" onclick="stopAdhanTest()">إيقاف الصوت</button>
+ <p class="settings-note">تُحفظ الإعدادات على هذا الجهاز. تجربة الصوت تحتاج إلى اتصال بالإنترنت. هذه الخيارات لا تتحكم بعدُ في الأذان المجدول عند إغلاق التطبيق.</p>
+</section>
+
 
 <script src="https://praytimes.org/code/praytime/src/praytime.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tz-lookup@6.1.25/tz.js"></script>
@@ -511,6 +537,50 @@ async function startCompass(){
  await startOrientation();
  startGPS();
 }
+
+let adhanTestPlayer=null;
+const ADHAN_URL="https://raw.githubusercontent.com/brhomch11-creator/Noor-Al-Salah/main/azan.mp3";
+const FAJR_URL="https://raw.githubusercontent.com/brhomch11-creator/Noor-Al-Salah/main/fajr.mp3";
+function toggleSettings(){document.getElementById("settingsPanel").classList.toggle("open");}
+function saveAdhanSettings(){
+ localStorage.setItem("noorAdhanSettings",JSON.stringify({
+  enabled:document.getElementById("adhanEnabled").checked,
+  fajr:document.getElementById("fajrEnabled").checked,
+  volume:Number(document.getElementById("adhanVolume").value)
+ }));
+}
+function loadAdhanSettings(){
+ let saved={};
+ try{saved=JSON.parse(localStorage.getItem("noorAdhanSettings")||"{}")||{};}catch(e){}
+ document.getElementById("adhanEnabled").checked=saved.enabled!==false;
+ document.getElementById("fajrEnabled").checked=saved.fajr!==false;
+ document.getElementById("adhanVolume").value=saved.volume===undefined?80:saved.volume;
+ changeVolume(document.getElementById("adhanVolume").value,false);
+ ["adhanEnabled","fajrEnabled","adhanVolume"].forEach(id=>{
+  document.getElementById(id).addEventListener("change",saveAdhanSettings);
+ });
+}
+function changeVolume(value,save=true){
+ document.getElementById("volumeValue").textContent=value+"%";
+ if(adhanTestPlayer)adhanTestPlayer.volume=Number(value)/100;
+ if(save)saveAdhanSettings();
+}
+function testAdhan(isFajr){
+ const enabled=document.getElementById(isFajr?"fajrEnabled":"adhanEnabled").checked;
+ if(!enabled){alert("هذا الصوت متوقف من الإعدادات.");return;}
+ stopAdhanTest();
+ adhanTestPlayer=new Audio(isFajr?FAJR_URL:ADHAN_URL);
+ adhanTestPlayer.volume=Number(document.getElementById("adhanVolume").value)/100;
+ adhanTestPlayer.play().catch(()=>alert("تعذر تشغيل الصوت. تحقق من اتصال الإنترنت ثم حاول مجدداً."));
+}
+function stopAdhanTest(){
+ if(adhanTestPlayer){adhanTestPlayer.pause();adhanTestPlayer.currentTime=0;adhanTestPlayer=null;}
+}
+document.addEventListener("DOMContentLoaded",loadAdhanSettings);
+document.addEventListener("DOMContentLoaded",()=>{
+ document.getElementById("adhanVolume").addEventListener("input",e=>changeVolume(e.target.value,false));
+});
+
 </script>
 
 </body>
