@@ -119,6 +119,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                     }, 103);
                     return;
                 }
+                LocationRefreshScheduler.schedule(MainActivity.this);
                 LocationTrackingService.start(MainActivity.this);
             });
         }
@@ -213,6 +214,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                 pendingGeoOrigin = null;
             }
             if (requestCode == 103 && granted) {
+                LocationRefreshScheduler.schedule(this);
                 LocationTrackingService.start(this);
             }
             if (requestCode == 100) {
