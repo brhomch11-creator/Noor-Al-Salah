@@ -671,6 +671,44 @@ function stopAdhanTest(){
  if(adhanTestPlayer){adhanTestPlayer.pause();adhanTestPlayer.currentTime=0;adhanTestPlayer=null;}
 }
 document.addEventListener("DOMContentLoaded",loadAdhanSettings);
+
+// استعادة آخر موقع محفوظ فور فتح التطبيق، ثم تشغيل خدمة GPS المستمرة.
+function restoreLocationAndStartTracking(){
+ try{
+  if(window.Android && typeof Android.getSavedLocation==="function"){
+   const saved=Android.getSavedLocation();
+   if(saved){
+    const point=JSON.parse(saved);
+    if(Number.isFinite(point.lat) && Number.isFinite(point.lon)){
+     onPosition({coords:{latitude:point.lat,longitude:point.lon,accuracy:point.accuracy||0}});
+     document.getElementById("status").textContent="تم استعادة آخر موقع محفوظ، جارٍ تحديث GPS...";
+    }
+   }
+  }
+  if(window.Android && typeof Android.startNativeLocation==="function"){
+   Android.startNativeLocation();
+  }
+ }catch(error){console.log("Location restore:",error);}
+}
+document.addEventListener("DOMContentLoaded",()=>{
+ setTimeout(restoreLocationAndStartTracking,700);
+});
+
+// عندما تكون الصفحة مفتوحة، اقرأ آخر إحداثيات خزنتها خدمة الخلفية.
+setInterval(()=>{
+ try{
+  if(!document.hidden && window.Android && Android.getSavedLocation){
+   const saved=Android.getSavedLocation();
+   if(saved){
+    const point=JSON.parse(saved);
+    if(Number.isFinite(point.lat) && Number.isFinite(point.lon)){
+     const changed=lastLat===null || Math.abs(point.lat-lastLat)>0.0005 || Math.abs(point.lon-lastLon)>0.0005;
+     if(changed) onPosition({coords:{latitude:point.lat,longitude:point.lon,accuracy:point.accuracy||0}});
+    }
+   }
+  }
+ }catch(error){}
+},10000);
 document.addEventListener("DOMContentLoaded",()=>{
  document.getElementById("adhanVolume").addEventListener("input",e=>changeVolume(e.target.value,false));
 });
