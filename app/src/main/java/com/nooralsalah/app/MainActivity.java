@@ -10,6 +10,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.hardware.GeomagneticField;
 import android.webkit.GeolocationPermissions;
 import android.Manifest;
 import android.content.pm.PackageManager;
@@ -63,6 +64,16 @@ public class MainActivity extends Activity {
     }
 
     public class AndroidBridge {
+        @JavascriptInterface
+        public float getMagneticDeclination(double latitude, double longitude) {
+            GeomagneticField field = new GeomagneticField(
+                    (float) latitude,
+                    (float) longitude,
+                    0f,
+                    System.currentTimeMillis());
+            return field.getDeclination();
+        }
+
         @JavascriptInterface
         public boolean schedulePrayer(String key, String type, long timeMillis) {
             return PrayerScheduler.schedule(MainActivity.this, key, type, timeMillis);
