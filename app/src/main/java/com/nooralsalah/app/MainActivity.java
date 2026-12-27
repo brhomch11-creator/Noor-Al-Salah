@@ -25,6 +25,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     private SensorManager sensorManager;
     private Sensor rotationSensor;
     private boolean compassActive = false;
+    private boolean compassRequested = false;
     private final float[] rotationMatrix = new float[9];
     private final float[] adjustedRotationMatrix = new float[9];
     private final float[] orientationAngles = new float[3];
@@ -94,6 +95,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface
         public boolean startNativeCompass() {
             if (sensorManager == null || rotationSensor == null) return false;
+            compassRequested = true;
             runOnUiThread(() -> {
                 if (!compassActive) {
                     compassActive = sensorManager.registerListener(
@@ -210,6 +212,15 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     @Override
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (compassRequested && sensorManager != null && rotationSensor != null && !compassActive) {
+            compassActive = sensorManager.registerListener(
+                    this, rotationSensor, SensorManager.SENSOR_DELAY_UI);
+        }
     }
 
     @Override
