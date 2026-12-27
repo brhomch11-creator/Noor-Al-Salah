@@ -26,6 +26,15 @@ import android.location.LocationManager;
 import android.os.Looper;
 
 public class MainActivity extends Activity implements SensorEventListener {
+    private static volatile MainActivity activeInstance;
+    public static void deliverLocationFromService(Location location) {
+        MainActivity activity = activeInstance;
+        if (activity != null) activity.runOnUiThread(() -> activity.sendNativeLocation(location));
+    }
+    public static void deliverLocationErrorFromService(String message) {
+        MainActivity activity = activeInstance;
+        if (activity != null) activity.runOnUiThread(() -> activity.sendNativeLocationError(message));
+    }
     private SensorManager sensorManager;
     private Sensor rotationSensor;
     private boolean compassActive = false;
@@ -65,6 +74,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        activeInstance = this;
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
         locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
         if (sensorManager != null) rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
@@ -322,6 +332,12 @@ public class MainActivity extends Activity implements SensorEventListener {
             compassActive = sensorManager.registerListener(
                     this, rotationSensor, SensorManager.SENSOR_DELAY_UI);
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (activeInstance == this) activeInstance = null;
+        super.onDestroy();
     }
 
     @Override
