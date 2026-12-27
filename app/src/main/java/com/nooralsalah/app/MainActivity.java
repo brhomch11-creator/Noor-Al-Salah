@@ -120,6 +120,13 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     public class AndroidBridge {
         @JavascriptInterface
+        public void saveAppLanguage(String language) {
+            if (!"ar".equals(language) && !"en".equals(language) && !"auto".equals(language)) return;
+            getSharedPreferences("NoorSettings", MODE_PRIVATE).edit()
+                    .putString("app_language", language).apply();
+        }
+
+        @JavascriptInterface
         public void startNativeLocation() {
             runOnUiThread(() -> {
                 if (!hasLocationPermission()) {
